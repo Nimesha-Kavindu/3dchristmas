@@ -1,263 +1,1114 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>3D Christmas Wonderland — 3D &amp; AR Viewer</title>
-  <script>
-    self.ModelViewerElement = self.ModelViewerElement || {};
-    self.ModelViewerElement.meshoptDecoderLocation = "https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.js";
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Christmas Wonderland — WebAR Experience</title>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
   </script>
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 
   <style>
     :root {
-      --glass: rgba(12, 19, 36, 0.78);
-      --border: rgba(255, 255, 255, 0.16);
+      --glass: rgba(12, 19, 36, 0.74);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --gold: #fbbf24;
+      --red: #dc2626;
+      --green: #16a34a;
       --text: #f8fafc;
       --muted: #cbd5e1;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      width: 100%; height: 100%; overflow: hidden;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: radial-gradient(circle at 50% 20%, #1b2845 0%, #0b1120 70%, #050811 100%);
       color: var(--text);
+      touch-action: none;
     }
 
-    model-viewer {
-      position: fixed; inset: 0;
-      width: 100%; height: 100%;
-      background: transparent;
-      --poster-color: transparent;
-      --progress-bar-color: transparent;
+    /* Live rear-camera video feed for iOS / non-WebXR Camera AR fallback */
+    #camera-feed {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
+      display: none;
     }
 
-    /* Native model-viewer AR button: auto-shown ONLY on AR-capable phones, auto-hidden otherwise */
-    .ar-slot-btn {
-      position: absolute;
-      left: 50%;
-      bottom: 124px;
-      transform: translateX(-50%);
-      padding: 13px 22px;
+    #camera-feed.active {
+      display: block;
+    }
+
+    #webgl-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    #webgl-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* DOM Overlay container (also passed to WebXR dom-overlay) */
+    #ar-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
+    }
+
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pill {
+      pointer-events: auto;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 14px;
+      padding: 9px 13px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+    }
+
+    .brand-title {
       font-size: 0.95rem;
       font-weight: 800;
-      color: #fff;
-      background: linear-gradient(135deg, #16a34a, #15803d);
-      border: 1px solid rgba(134, 239, 172, 0.65);
-      border-radius: 999px;
-      box-shadow: 0 10px 28px rgba(22, 163, 74, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .top-btns {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: var(--glass);
+      color: var(--text);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      text-decoration: none;
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease;
       white-space: nowrap;
     }
-    .ar-slot-btn:active { transform: translateX(-50%) scale(0.96); }
 
-    .topbar {
-      position: fixed; z-index: 10;
-      top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px;
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
-      pointer-events: none;
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.34);
     }
-    .pill, .btn {
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border-color: rgba(134, 239, 172, 0.55);
+      box-shadow: 0 8px 24px rgba(22, 163, 74, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+    }
+
+    .btn-red {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      border-color: rgba(252, 165, 165, 0.5);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(220, 38, 38, 0.35));
+      border-color: rgba(251, 191, 36, 0.65);
+    }
+
+    /* Center guidance / landing prompt */
+    .center-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin: auto 0;
+    }
+
+    .ar-hint {
+      pointer-events: none;
+      background: rgba(12, 19, 36, 0.82);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      backdrop-filter: blur(12px);
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-align: center;
+      max-width: 90vw;
+      display: none;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    .ar-hint.visible {
+      display: block;
+    }
+
+    .launch-card {
       pointer-events: auto;
-      background: var(--glass);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      background: rgba(10, 16, 30, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 22px;
+      padding: 22px 22px 20px;
+      width: min(410px, calc(100vw - 28px));
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .launch-card.hidden {
+      opacity: 0;
+      transform: scale(0.95);
+      pointer-events: none;
+      display: none;
+    }
+
+    .launch-emoji {
+      font-size: 2.3rem;
+      margin-bottom: 6px;
+    }
+
+    .launch-card h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .launch-card p {
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    .launch-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-lg {
+      width: 100%;
+      justify-content: center;
+      padding: 13px 16px;
+      font-size: 0.94rem;
       border-radius: 14px;
-      color: var(--text);
     }
-    .pill { padding: 8px 12px; }
-    .title { font-size: 0.95rem; font-weight: 800; }
-    .sub { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
 
-    .links { display: flex; gap: 6px; pointer-events: auto; }
-    .btn {
-      appearance: none; cursor: pointer; text-decoration: none;
-      padding: 9px 12px; font-size: 0.78rem; font-weight: 700;
-      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    .status-pill {
+      pointer-events: auto;
+      background: rgba(12, 19, 36, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.76rem;
+      color: #e2e8f0;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+
+    .status-dot.ready {
+      background: #22c55e;
+      animation: none;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 0.35;
+        transform: scale(0.85);
+      }
+
+      50% {
+        opacity: 1;
+        transform: scale(1.15);
+      }
+    }
+
+    /* Bottom AR / 3D controls bar */
+    .bottom-dock {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .controls-panel {
+      pointer-events: auto;
+      width: min(560px, 100%);
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+    }
+
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .slider-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 5px 10px;
+    }
+
+    .slider-box input[type="range"] {
+      width: 82px;
+      accent-color: var(--gold);
+    }
+
+    /* QR Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 20px;
+      padding: 20px;
+      max-width: 340px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-card h2 {
+      font-size: 1.05rem;
+      margin-bottom: 6px;
+    }
+
+    .modal-card p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+      line-height: 1.4;
+    }
+
+    .qr-box {
+      background: #fff;
+      padding: 12px;
+      border-radius: 14px;
+      display: inline-block;
+      margin-bottom: 14px;
+    }
+
+    .qr-box img {
+      display: block;
+      width: 200px;
+      height: 200px;
+    }
+
+    .error-toast {
+      pointer-events: auto;
+      background: rgba(127, 29, 29, 0.92);
+      border: 1px solid rgba(252, 165, 165, 0.45);
+      color: #fef2f2;
       border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.8rem;
+      max-width: min(480px, 92vw);
+      display: none;
+      text-align: center;
     }
-    .btn:active { transform: scale(0.96); }
-    select.btn option { background: #0f172a; color: #f8fafc; }
 
-    .bottom {
-      position: fixed; z-index: 10;
-      left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom));
-      display: flex; flex-direction: column; align-items: center; gap: 8px;
-      pointer-events: none;
+    .error-toast.visible {
+      display: block;
     }
-    .row { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; justify-content: center; }
-
-    .loader {
-      position: fixed; inset: 0; z-index: 20;
-      display: flex; align-items: center; justify-content: center;
-      background: rgba(5, 8, 17, 0.55);
-      transition: opacity 0.25s ease;
-      pointer-events: none;
-    }
-    .loader.done { opacity: 0; }
-    .loader-card {
-      background: rgba(10, 16, 30, 0.92); border: 1px solid var(--border);
-      border-radius: 18px; padding: 18px 22px; width: min(300px, 86vw); text-align: center;
-    }
-    .track { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin: 10px 0 6px; }
-    .fill { height: 100%; width: 0%; background: linear-gradient(90deg, #dc2626, #f59e0b, #22c55e); transition: width 0.15s linear; }
-    .pct { font-size: 0.78rem; color: var(--muted); }
-
-    .toast {
-      position: fixed; z-index: 30; left: 50%; top: 76px; transform: translateX(-50%);
-      width: min(440px, 92vw);
-      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(251, 191, 36, 0.45);
-      color: #f8fafc; border-radius: 12px; padding: 10px 14px;
-      font-size: 0.8rem; line-height: 1.45; text-align: center; display: none;
-    }
-    .toast.show { display: block; }
   </style>
 </head>
+
 <body>
-  <model-viewer
-    id="mv"
-    src="./village.glb"
-    alt="3D Christmas Wonderland with Santa's sleigh flying overhead"
-    ar
-    ar-modes="webxr scene-viewer quick-look"
-    ar-placement="floor"
-    ar-scale="auto"
-    autoplay
-    camera-controls
-    touch-action="pan-y"
-    camera-orbit="30deg 70deg auto"
-    shadow-intensity="0.9"
-    shadow-softness="0.8"
-    exposure="1.1"
-    environment-image="neutral"
-  >
-    <button slot="ar-button" class="ar-slot-btn">📱 View in AR on Floor</button>
-  </model-viewer>
+  <video id="camera-feed" playsinline autoplay muted></video>
+  <div id="webgl-container"></div>
 
-  <div class="topbar">
-    <div class="pill">
-      <div class="title">🎄 Christmas Wonderland</div>
-      <div class="sub">Drag to rotate • Pinch to zoom • Tap AR on supported phones</div>
+  <div id="ar-overlay">
+    <div class="topbar">
+      <div class="pill">
+        <div class="brand-title">🎄 Christmas Wonderland AR</div>
+        <div class="brand-sub" id="mode-label">5 Ground Models + Flying Sleigh in Sky</div>
+      </div>
+
+      <div class="top-btns">
+        <button class="btn" id="btn-qr" title="Show QR Code to open on phone">📱 QR</button>
+        <a class="btn" href="./webview.html" title="Inspect single models">🔎 Gallery</a>
+        <button class="btn btn-red" id="btn-exit-ar" style="display:none;">✕ Exit AR</button>
+      </div>
     </div>
-    <div class="links">
-      <a class="btn" href="./qr-ar.html">📱 QR AR</a>
-      <a class="btn" href="./webview.html">🔎 Gallery</a>
+
+    <div class="center-stack">
+      <div class="error-toast" id="error-toast"></div>
+      <div class="ar-hint" id="ar-hint">Move your phone slowly over a table or floor...</div>
+
+      <div class="launch-card" id="launch-card">
+        <div class="launch-emoji">🎅🛷🎄</div>
+        <h1>Open in Augmented Reality</h1>
+        <p>
+          Point your camera at a <strong>table or floor</strong> to place the Christmas Tree, Santa,
+          Bethlehem, Snowman &amp; Gingerbread Man on the ground—with <strong>Santa's Sleigh flying overhead in the
+            sky</strong>!
+        </p>
+        <div class="launch-actions">
+          <button class="btn btn-primary btn-lg" id="btn-start-ar">📷 Open Camera &amp; Place in AR</button>
+          <button class="btn btn-lg" id="btn-preview-3d">🌐 View in 3D Mode (No Camera)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-dock">
+      <div class="status-pill" id="status-pill">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Loading Christmas models (0/6)...</span>
+      </div>
+
+      <div class="controls-panel" id="controls-panel">
+        <div class="ctrl-row">
+          <button class="btn btn-gold" id="btn-place-cam" style="display:none;">📍 Place Here</button>
+          <button class="btn" id="btn-reposition" style="display:none;">🔄 Move Spot</button>
+          <button class="btn" id="btn-play">⏸ Pause</button>
+          <button class="btn" id="btn-rotate-scene">↻ Turn</button>
+        </div>
+        <div class="ctrl-row">
+          <label class="slider-box">
+            Size
+            <input type="range" id="scale-slider" min="0.35" max="2.2" step="0.05" value="1.0" />
+          </label>
+          <label class="slider-box">
+            Sky
+            <input type="range" id="sky-slider" min="0.65" max="1.65" step="0.05" value="0.98" />
+          </label>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div class="toast" id="toast"></div>
-
-  <div class="loader" id="loader">
-    <div class="loader-card">
-      <div id="loader-title" style="font-weight:700;font-size:0.92rem;">Loading 3D Christmas scene…</div>
-      <div class="track"><div class="fill" id="fill"></div></div>
-      <div class="pct" id="pct">0%</div>
+  <!-- QR Code Share Modal -->
+  <div class="modal-backdrop" id="qr-modal">
+    <div class="modal-card">
+      <h2>📱 Scan to Open on Phone</h2>
+      <p>Scan this QR code with your phone camera to launch the WebAR Christmas Wonderland.</p>
+      <div class="qr-box">
+        <img id="qr-img" alt="QR Code for this page" />
+      </div>
+      <div>
+        <button class="btn btn-lg" id="btn-close-qr">Close</button>
+      </div>
     </div>
   </div>
 
-  <div class="bottom">
-    <div class="row">
-      <select class="btn" id="sel-model" aria-label="Select 3D Model">
-        <option value="./village.glb">🎄 Full Village (All-in-One)</option>
-        <option value="./glbs/cart.glb">🛷 Santa's Sleigh</option>
-        <option value="./glbs/tree.glb">🎄 Christmas Tree</option>
-        <option value="./glbs/santa.glb">🎅 Santa Claus</option>
-        <option value="./glbs/ginger.glb">🍪 Gingerbread Man</option>
-        <option value="./glbs/snowman.glb">⛄ Snowman</option>
-        <option value="./glbs/bethlehem.glb">⭐ Bethlehem</option>
-      </select>
-    </div>
-    <div class="row">
-      <button class="btn" id="btn-play">⏸ Pause</button>
-      <button class="btn" id="btn-rotate">🔄 Auto-Rotate</button>
-      <button class="btn" id="btn-reset">🎯 Reset View</button>
-    </div>
-  </div>
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+    import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-  <script>
-    const mv = document.getElementById("mv");
-    const selModel = document.getElementById("sel-model");
-    const loader = document.getElementById("loader");
-    const fill = document.getElementById("fill");
-    const pct = document.getElementById("pct");
-    const toast = document.getElementById("toast");
+    // =========================================================================
+    // 1. SCENE LAYOUT: 5 GROUND MODELS + 1 FLYING SLEIGH IN THE SKY
+    // =========================================================================
+    // Models load progressively (smallest first so the AR scene appears fast!)
+    const SCENE_MODELS = [
+      {
+        id: "ginger",
+        label: "Gingerbread Man",
+        file: "./glbs/ginger.glb",
+        role: "ground",
+        targetHeight: 0.21,
+        pos: [0.08, 0, 0.34],
+        rotY: -0.15
+      },
+      {
+        id: "cart",
+        label: "Santa's Sleigh (Sky)",
+        file: "./glbs/cart.glb",
+        role: "sky",
+        targetHeight: 0.25,
+        orbitRadius: 0.56,
+        orbitSpeed: 0.52,
+        bobAmp: 0.045
+      },
+      {
+        id: "snowman",
+        label: "Snowman",
+        file: "./glbs/snowman.glb",
+        role: "ground",
+        targetHeight: 0.34,
+        pos: [-0.28, 0, 0.28],
+        rotY: 0.35
+      },
+      {
+        id: "tree",
+        label: "Christmas Tree",
+        file: "./glbs/tree.glb",
+        role: "ground",
+        targetHeight: 0.74,
+        pos: [0.0, 0, -0.06],
+        rotY: 0.0
+      },
+      {
+        id: "bethlehem",
+        label: "Bethlehem",
+        file: "./glbs/bethlehem.glb",
+        role: "ground",
+        targetHeight: 0.42,
+        pos: [-0.46, 0, -0.12],
+        rotY: 0.42
+      },
+      {
+        id: "santa",
+        label: "Santa Claus",
+        file: "./glbs/santa.glb",
+        role: "ground",
+        targetHeight: 0.38,
+        pos: [0.34, 0, 0.18],
+        rotY: -0.45
+      }
+    ];
+
+    // DOM elements
+    const container = document.getElementById("webgl-container");
+    const videoEl = document.getElementById("camera-feed");
+    const arOverlay = document.getElementById("ar-overlay");
+    const launchCard = document.getElementById("launch-card");
+    const arHint = document.getElementById("ar-hint");
+    const errorToast = document.getElementById("error-toast");
+    const modeLabel = document.getElementById("mode-label");
+    const statusDot = document.getElementById("status-dot");
+    const statusText = document.getElementById("status-text");
+
+    const btnStartAR = document.getElementById("btn-start-ar");
+    const btnPreview3D = document.getElementById("btn-preview-3d");
+    const btnExitAR = document.getElementById("btn-exit-ar");
+    const btnPlaceCam = document.getElementById("btn-place-cam");
+    const btnReposition = document.getElementById("btn-reposition");
     const btnPlay = document.getElementById("btn-play");
-    const btnRotate = document.getElementById("btn-rotate");
+    const btnRotateScene = document.getElementById("btn-rotate-scene");
+    const scaleSlider = document.getElementById("scale-slider");
+    const skySlider = document.getElementById("sky-slider");
+    const btnQR = document.getElementById("btn-qr");
+    const qrModal = document.getElementById("qr-modal");
+    const qrImg = document.getElementById("qr-img");
+    const btnCloseQR = document.getElementById("btn-close-qr");
 
-    let toastTimer = null;
-    function showToast(msg, ms = 6000) {
-      toast.textContent = msg;
-      toast.classList.add("show");
-      clearTimeout(toastTimer);
-      if (ms > 0) toastTimer = setTimeout(() => toast.classList.remove("show"), ms);
+    // Warn on file://
+    if (window.location.protocol === "file:") {
+      showError("Browsers block WebAR & .glb loading over file://. Host on GitHub Pages (HTTPS) or run python -m http.server 8000.");
     }
 
-    mv.addEventListener("progress", (e) => {
-      const p = Math.round((e.detail.totalProgress || 0) * 100);
-      fill.style.width = p + "%";
-      pct.textContent = p + "%";
-    });
+    function showError(msg) {
+      errorToast.textContent = msg;
+      errorToast.classList.add("visible");
+    }
+    function hideError() {
+      errorToast.classList.remove("visible");
+    }
 
-    mv.addEventListener("load", () => {
-      loader.classList.add("done");
-      const hasAnims = mv.availableAnimations && mv.availableAnimations.length > 0;
-      if (hasAnims) {
-        mv.play();
-        playing = true;
-        btnPlay.disabled = false;
-        btnPlay.textContent = "⏸ Pause";
+    // =========================================================================
+    // 2. THREE.JS RENDERER, SCENE, LIGHTING & VILLAGE ROOT
+    // =========================================================================
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.xr.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.02, 40);
+    camera.position.set(0.0, 0.95, 1.85);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.target.set(0, 0.38, 0);
+    controls.minDistance = 0.45;
+    controls.maxDistance = 6.0;
+    controls.maxPolarAngle = Math.PI * 0.49;
+
+    // Warm festive studio lighting (works great both in 3D and AR)
+    const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x3b2f2f, 1.25);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff7e8, 1.9);
+    dirLight.position.set(2.5, 4.5, 2.8);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.camera.far = 12;
+    dirLight.shadow.camera.left = -1.5;
+    dirLight.shadow.camera.right = 1.5;
+    dirLight.shadow.camera.top = 1.5;
+    dirLight.shadow.camera.bottom = -1.5;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0xbcd8ff, 0.65);
+    fillLight.position.set(-2.5, 2.0, -2.0);
+    scene.add(fillLight);
+
+    // Master Wonderland group (placed on detected table/floor in AR)
+    const villageRoot = new THREE.Group();
+    scene.add(villageRoot);
+
+    // Subtle soft shadow catcher / snow ring on the ground
+    const groundShadowMat = new THREE.ShadowMaterial({ opacity: 0.28 });
+    const groundShadow = new THREE.Mesh(new THREE.CircleGeometry(0.95, 48), groundShadowMat);
+    groundShadow.rotation.x = -Math.PI / 2;
+    groundShadow.receiveShadow = true;
+    villageRoot.add(groundShadow);
+
+    // Subtle glowing frosty base ring (visible in 3D mode, very faint in AR)
+    const previewDisc = new THREE.Mesh(
+      new THREE.RingGeometry(0.68, 0.72, 64),
+      new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+    );
+    previewDisc.rotation.x = -Math.PI / 2;
+    previewDisc.position.y = 0.002;
+    villageRoot.add(previewDisc);
+
+    // Sky container for Santa's Sleigh + magical stardust trail
+    const skyGroup = new THREE.Group();
+    villageRoot.add(skyGroup);
+
+    const sleighPivot = new THREE.Group();
+    skyGroup.add(sleighPivot);
+
+    // Magical glowing snow/star particles gently falling around the village
+    const snowCount = 140;
+    const snowPositions = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * 0.85;
+      snowPositions[i * 3] = Math.cos(a) * r;
+      snowPositions[i * 3 + 1] = Math.random() * 1.45;
+      snowPositions[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
+    const snowPoints = new THREE.Points(
+      snowGeo,
+      new THREE.PointsMaterial({ color: 0xffffff, size: 0.016, transparent: true, opacity: 0.82 })
+    );
+    villageRoot.add(snowPoints);
+
+    // WebXR surface-placement reticle (table / floor ring)
+    const reticle = new THREE.Group();
+    const ringOuter = new THREE.Mesh(
+      new THREE.RingGeometry(0.11, 0.145, 36).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
+    );
+    const ringInner = new THREE.Mesh(
+      new THREE.CircleGeometry(0.025, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide })
+    );
+    reticle.add(ringOuter, ringInner);
+    reticle.matrixAutoUpdate = false;
+    reticle.visible = false;
+    scene.add(reticle);
+
+    // =========================================================================
+    // 3. GLB LOADER (WITH MESHOPT + DRACO + AUTO GROUND ALIGNMENT)
+    // =========================================================================
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const draco = new DRACOLoader();
+    draco.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
+    loader.setDRACOLoader(draco);
+
+    const mixers = [];
+    let loadedCount = 0;
+    let failedCount = 0;
+    let sleighConfig = SCENE_MODELS.find((m) => m.role === "sky");
+    let sleighLoaded = false;
+
+    function updateLoadStatus() {
+      const total = SCENE_MODELS.length;
+      if (loadedCount + failedCount >= total) {
+        statusDot.classList.add("ready");
+        statusText.textContent = failedCount > 0
+          ? `Ready (${loadedCount}/${total} loaded)`
+          : `All ${total} Christmas models ready!`;
+        setTimeout(() => {
+          document.getElementById("status-pill").style.opacity = "0.75";
+        }, 2500);
       } else {
-        playing = false;
-        btnPlay.disabled = true;
-        btnPlay.textContent = "⏹ Static";
+        statusText.textContent = `Loading Christmas models (${loadedCount}/${total})...`;
       }
-    });
+    }
 
-    mv.addEventListener("error", () => {
-      const failed = mv.getAttribute("src") || "";
-      if (failed.includes("village.glb")) {
-        // Fallback automatically if village.glb isn't uploaded yet
-        selModel.value = "./glbs/cart.glb";
-        fill.style.width = "0%";
-        pct.textContent = "0%";
-        mv.src = "./glbs/cart.glb";
-        showToast("village.glb not found yet — showing Santa's Sleigh instead.");
+    function normalizeAndPlaceModel(gltf, cfg) {
+      const root = gltf.scene;
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+
+      // Compute bounds and scale uniformly to targetHeight
+      const box = new THREE.Box3().setFromObject(root);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const h = Math.max(size.y, 0.001);
+      const scale = cfg.targetHeight / h;
+
+      const wrapper = new THREE.Group();
+      root.scale.setScalar(scale);
+      root.position.set(
+        -center.x * scale,
+        -box.min.y * scale, // sits cleanly at y = 0!
+        -center.z * scale
+      );
+      wrapper.add(root);
+
+      // Register all animations in this GLB
+      if (gltf.animations && gltf.animations.length > 0) {
+        const mixer = new THREE.AnimationMixer(root);
+        gltf.animations.forEach((clip) => {
+          const action = mixer.clipAction(clip);
+          action.play();
+        });
+        mixers.push(mixer);
+      }
+
+      if (cfg.role === "sky") {
+        sleighPivot.add(wrapper);
+        sleighLoaded = true;
+      } else {
+        wrapper.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+        wrapper.rotation.y = cfg.rotY || 0;
+        villageRoot.add(wrapper);
+      }
+    }
+
+    async function loadAllModelsProgressively() {
+      for (const cfg of SCENE_MODELS) {
+        try {
+          const gltf = await loader.loadAsync(cfg.file);
+          normalizeAndPlaceModel(gltf, cfg);
+          loadedCount++;
+        } catch (err) {
+          console.error("Failed loading", cfg.file, err);
+          failedCount++;
+        }
+        updateLoadStatus();
+      }
+    }
+
+    loadAllModelsProgressively();
+
+    // =========================================================================
+    // 4. AR MODES: WEBXR (ANDROID) + CAMERA AR (iOS) + 3D PREVIEW (DESKTOP)
+    // =========================================================================
+    let xrSession = null;
+    let hitTestSource = null;
+    let hitTestSourceRequested = false;
+    let xrPlaced = false;
+
+    let cameraStream = null;
+    let cameraARMode = false;
+    let cameraPlaced = false;
+
+    let isPlaying = true;
+    let flightAngle = 0;
+    let skyHeight = parseFloat(skySlider.value);
+
+    // Check WebXR support upfront
+    let webxrSupported = false;
+    if (navigator.xr) {
+      navigator.xr.isSessionSupported("immersive-ar").then((ok) => {
+        webxrSupported = ok;
+        if (ok) {
+          btnStartAR.textContent = "📷 Start Surface AR (Table / Floor)";
+        }
+      }).catch(() => { });
+    }
+
+    async function startWebXR() {
+      hideError();
+      try {
+        const sessionInit = {
+          requiredFeatures: ["hit-test"],
+          optionalFeatures: ["dom-overlay", "light-estimation"],
+          domOverlay: { root: arOverlay }
+        };
+        xrSession = await navigator.xr.requestSession("immersive-ar", sessionInit);
+        renderer.xr.setReferenceSpaceType("local");
+        await renderer.xr.setSession(xrSession);
+
+        launchCard.classList.add("hidden");
+        btnExitAR.style.display = "inline-flex";
+        btnReposition.style.display = "none";
+        btnPlaceCam.style.display = "none";
+        controls.enabled = false;
+        previewDisc.visible = false;
+
+        xrPlaced = false;
+        villageRoot.visible = false;
+        arHint.textContent = "Point at a table or floor until the gold ring appears, then tap to place!";
+        arHint.classList.add("visible");
+        modeLabel.textContent = "WebXR Surface AR Active";
+
+        const xrController = renderer.xr.getController(0);
+        xrController.addEventListener("select", () => {
+          if (reticle.visible && !xrPlaced) {
+            villageRoot.position.setFromMatrixPosition(reticle.matrix);
+            villageRoot.visible = true;
+            xrPlaced = true;
+            reticle.visible = false;
+            arHint.classList.remove("visible");
+            btnReposition.style.display = "inline-flex";
+          }
+        });
+        scene.add(xrController);
+
+        xrSession.addEventListener("end", () => {
+          xrSession = null;
+          hitTestSource = null;
+          hitTestSourceRequested = false;
+          reticle.visible = false;
+          villageRoot.visible = true;
+          villageRoot.position.set(0, 0, 0);
+          previewDisc.visible = true;
+          controls.enabled = true;
+          btnExitAR.style.display = "none";
+          btnReposition.style.display = "none";
+          arHint.classList.remove("visible");
+          launchCard.classList.remove("hidden");
+          modeLabel.textContent = "5 Ground Models + Flying Sleigh in Sky";
+        });
+      } catch (err) {
+        console.warn("WebXR failed, falling back to Camera AR:", err);
+        await startCameraARFallback();
+      }
+    }
+
+    async function startCameraARFallback() {
+      hideError();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showError("Camera access requires HTTPS (host on GitHub Pages) or localhost. Showing 3D mode instead.");
+        enter3DPreview();
         return;
       }
-      loader.classList.add("done");
-      showToast("Could not load " + failed + ". Make sure it is pushed to your host.", 0);
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        videoEl.srcObject = cameraStream;
+        await videoEl.play();
+        videoEl.classList.add("active");
+
+        cameraARMode = true;
+        cameraPlaced = false;
+        launchCard.classList.add("hidden");
+        btnExitAR.style.display = "inline-flex";
+        btnPlaceCam.style.display = "inline-flex";
+        btnReposition.style.display = "none";
+        previewDisc.visible = true;
+
+        // Position camera naturally looking down at a tabletop
+        camera.position.set(0, 0.85, 1.75);
+        controls.target.set(0, 0.35, 0);
+        controls.enabled = true;
+        villageRoot.position.set(0, -0.05, 0);
+        villageRoot.visible = true;
+
+        arHint.textContent = "Aim at your table or floor, adjust Size/Turn, or tap 'Place Here'!";
+        arHint.classList.add("visible");
+        modeLabel.textContent = "Live Camera AR Mode";
+      } catch (err) {
+        showError("Could not open camera (" + err.message + "). Showing 3D preview mode.");
+        enter3DPreview();
+      }
+    }
+
+    function stopCameraAR() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((t) => t.stop());
+        cameraStream = null;
+      }
+      videoEl.srcObject = null;
+      videoEl.classList.remove("active");
+      cameraARMode = false;
+      cameraPlaced = false;
+      btnExitAR.style.display = "none";
+      btnPlaceCam.style.display = "none";
+      btnReposition.style.display = "none";
+      arHint.classList.remove("visible");
+      launchCard.classList.remove("hidden");
+      modeLabel.textContent = "5 Ground Models + Flying Sleigh in Sky";
+    }
+
+    function enter3DPreview() {
+      hideError();
+      launchCard.classList.add("hidden");
+      villageRoot.visible = true;
+      villageRoot.position.set(0, 0, 0);
+      previewDisc.visible = true;
+      controls.enabled = true;
+      btnExitAR.style.display = "inline-flex";
+      btnExitAR.textContent = "📷 AR Menu";
+      modeLabel.textContent = "3D Preview — Drag to Orbit, Scroll to Zoom";
+    }
+
+    // Button listeners
+    btnStartAR.addEventListener("click", () => {
+      btnExitAR.textContent = "✕ Exit AR";
+      if (webxrSupported) {
+        startWebXR();
+      } else {
+        startCameraARFallback();
+      }
     });
 
-    selModel.addEventListener("change", () => {
-      loader.classList.remove("done");
-      fill.style.width = "0%";
-      pct.textContent = "0%";
-      toast.classList.remove("show");
-      mv.src = selModel.value;
+    btnPreview3D.addEventListener("click", enter3DPreview);
+
+    btnExitAR.addEventListener("click", () => {
+      if (xrSession) {
+        xrSession.end();
+      } else if (cameraARMode) {
+        stopCameraAR();
+      } else {
+        btnExitAR.style.display = "none";
+        launchCard.classList.remove("hidden");
+      }
     });
 
-    let playing = true;
+    btnPlaceCam.addEventListener("click", () => {
+      cameraPlaced = true;
+      arHint.classList.remove("visible");
+      previewDisc.visible = false;
+      btnPlaceCam.style.display = "none";
+      btnReposition.style.display = "inline-flex";
+    });
+
+    btnReposition.addEventListener("click", () => {
+      if (xrSession) {
+        xrPlaced = false;
+        villageRoot.visible = false;
+        btnReposition.style.display = "none";
+        arHint.textContent = "Move to a new spot on your table or floor and tap to place!";
+        arHint.classList.add("visible");
+      } else if (cameraARMode) {
+        cameraPlaced = false;
+        previewDisc.visible = true;
+        btnReposition.style.display = "none";
+        btnPlaceCam.style.display = "inline-flex";
+        arHint.textContent = "Drag to adjust angle, then tap 'Place Here'!";
+        arHint.classList.add("visible");
+      }
+    });
+
     btnPlay.addEventListener("click", () => {
-      if (btnPlay.disabled) return;
-      playing = !playing;
-      if (playing) mv.play(); else mv.pause();
-      btnPlay.textContent = playing ? "⏸ Pause" : "▶ Play";
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? "⏸ Pause" : "▶ Play";
     });
 
-    btnRotate.addEventListener("click", () => {
-      const on = !mv.hasAttribute("auto-rotate");
-      if (on) mv.setAttribute("auto-rotate", ""); else mv.removeAttribute("auto-rotate");
-      btnRotate.style.borderColor = on ? "#fbbf24" : "";
+    btnRotateScene.addEventListener("click", () => {
+      villageRoot.rotation.y += Math.PI / 4;
     });
 
-    document.getElementById("btn-reset").addEventListener("click", () => {
-      mv.cameraOrbit = "30deg 70deg auto";
-      mv.fieldOfView = "auto";
+    scaleSlider.addEventListener("input", () => {
+      const s = parseFloat(scaleSlider.value);
+      villageRoot.scale.setScalar(s);
+    });
+
+    skySlider.addEventListener("input", () => {
+      skyHeight = parseFloat(skySlider.value);
+    });
+
+    // QR Code modal
+    btnQR.addEventListener("click", () => {
+      const targetUrl = window.location.href;
+      qrImg.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=" + encodeURIComponent(targetUrl);
+      qrModal.classList.add("open");
+    });
+    btnCloseQR.addEventListener("click", () => qrModal.classList.remove("open"));
+    qrModal.addEventListener("click", (e) => {
+      if (e.target === qrModal) qrModal.classList.remove("open");
+    });
+
+    // =========================================================================
+    // 5. ANIMATION LOOP (GROUND MODELS + SKY SLEIGH FLIGHT + SNOW + WEBXR HIT)
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderer.setAnimationLoop((timestamp, frame) => {
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Update glTF animations & sky sleigh orbit
+      if (isPlaying) {
+        for (const m of mixers) m.update(dt);
+
+        if (sleighLoaded && sleighConfig) {
+          flightAngle += dt * sleighConfig.orbitSpeed;
+          const R = sleighConfig.orbitRadius;
+          const x = Math.cos(flightAngle) * R;
+          const z = Math.sin(flightAngle) * R;
+          const y = skyHeight + Math.sin(flightAngle * 2.0) * sleighConfig.bobAmp;
+          sleighPivot.position.set(x, y, z);
+
+          // Face along the tangent direction of the sky flight path
+          const tx = -Math.sin(flightAngle);
+          const tz = Math.cos(flightAngle);
+          sleighPivot.rotation.y = Math.atan2(tx, tz);
+          // Subtle bank inward into the turn + gentle pitch with altitude wave
+          sleighPivot.rotation.z = 0.14;
+          sleighPivot.rotation.x = -Math.cos(flightAngle * 2.0) * 0.08;
+        }
+
+        // Gentle falling snowflakes inside the AR village volume
+        const pos = snowGeo.attributes.position;
+        for (let i = 0; i < snowCount; i++) {
+          let py = pos.getY(i) - dt * 0.18;
+          if (py < 0.02) py = 1.45;
+          pos.setY(i, py);
+        }
+        pos.needsUpdate = true;
+      }
+
+      // WebXR Surface Hit-Testing (detects tables & floors!)
+      if (frame && xrSession && !xrPlaced) {
+        const refSpace = renderer.xr.getReferenceSpace();
+        if (!hitTestSourceRequested) {
+          xrSession.requestReferenceSpace("viewer").then((viewerSpace) => {
+            xrSession.requestHitTestSource({ space: viewerSpace }).then((source) => {
+              hitTestSource = source;
+            });
+          });
+          hitTestSourceRequested = true;
+        }
+        if (hitTestSource) {
+          const results = frame.getHitTestResults(hitTestSource);
+          if (results.length > 0) {
+            const pose = results[0].getPose(refSpace);
+            if (pose) {
+              reticle.visible = true;
+              reticle.matrix.fromArray(pose.transform.matrix);
+              arHint.textContent = "Surface found! Tap anywhere on screen to place Wonderland ✨";
+            }
+          } else {
+            reticle.visible = false;
+          }
+        }
+      }
+
+      if (!xrSession && controls.enabled) {
+        controls.update();
+      }
+
+      renderer.render(scene, camera);
     });
   </script>
 </body>
+
 </html>
