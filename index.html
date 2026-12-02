@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>3D Christmas Wonderland — Floor AR</title>
+  <title>3D Christmas Wonderland — 3D &amp; AR Viewer</title>
+  <script>
+    self.ModelViewerElement = self.ModelViewerElement || {};
+    self.ModelViewerElement.meshoptDecoderLocation = "https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.js";
+  </script>
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 
   <style>
@@ -28,6 +32,28 @@
       --poster-color: transparent;
       --progress-bar-color: transparent;
     }
+
+    /* Native model-viewer AR button: auto-shown ONLY on AR-capable phones, auto-hidden otherwise */
+    .ar-slot-btn {
+      position: absolute;
+      left: 50%;
+      bottom: 124px;
+      transform: translateX(-50%);
+      padding: 13px 22px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border: 1px solid rgba(134, 239, 172, 0.65);
+      border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(22, 163, 74, 0.45);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .ar-slot-btn:active { transform: translateX(-50%) scale(0.96); }
 
     .topbar {
       position: fixed; z-index: 10;
@@ -55,41 +81,24 @@
       border-radius: 12px;
     }
     .btn:active { transform: scale(0.96); }
+    select.btn option { background: #0f172a; color: #f8fafc; }
 
     .bottom {
       position: fixed; z-index: 10;
       left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom));
-      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
       pointer-events: none;
     }
-    .ar-main {
-      pointer-events: auto;
-      width: min(420px, 100%);
-      padding: 16px 18px; font-size: 1.05rem; font-weight: 800;
-      justify-content: center; border-radius: 18px;
-      background: linear-gradient(135deg, #16a34a, #15803d);
-      border-color: rgba(134, 239, 172, 0.6);
-      box-shadow: 0 12px 32px rgba(22, 163, 74, 0.45);
-    }
-    .ar-main[disabled] { opacity: 0.55; cursor: wait; }
     .row { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; justify-content: center; }
-
-    .steps {
-      pointer-events: none;
-      background: var(--glass); border: 1px solid var(--border);
-      border-radius: 14px; padding: 9px 14px;
-      font-size: 0.78rem; line-height: 1.45; color: var(--muted);
-      text-align: center; max-width: min(420px, 100%);
-    }
-    .steps b { color: #fde68a; }
 
     .loader {
       position: fixed; inset: 0; z-index: 20;
       display: flex; align-items: center; justify-content: center;
       background: rgba(5, 8, 17, 0.55);
-      transition: opacity 0.3s ease;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
     }
-    .loader.done { opacity: 0; pointer-events: none; }
+    .loader.done { opacity: 0; }
     .loader-card {
       background: rgba(10, 16, 30, 0.92); border: 1px solid var(--border);
       border-radius: 18px; padding: 18px 22px; width: min(300px, 86vw); text-align: center;
@@ -99,11 +108,11 @@
     .pct { font-size: 0.78rem; color: var(--muted); }
 
     .toast {
-      position: fixed; z-index: 30; left: 50%; top: 84px; transform: translateX(-50%);
+      position: fixed; z-index: 30; left: 50%; top: 76px; transform: translateX(-50%);
       width: min(440px, 92vw);
-      background: rgba(127, 29, 29, 0.95); border: 1px solid rgba(252, 165, 165, 0.5);
-      color: #fef2f2; border-radius: 12px; padding: 11px 14px;
-      font-size: 0.82rem; line-height: 1.45; text-align: center; display: none;
+      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #f8fafc; border-radius: 12px; padding: 10px 14px;
+      font-size: 0.8rem; line-height: 1.45; text-align: center; display: none;
     }
     .toast.show { display: block; }
   </style>
@@ -112,9 +121,9 @@
   <model-viewer
     id="mv"
     src="./village.glb"
-    alt="Christmas village with Santa's sleigh flying overhead"
+    alt="3D Christmas Wonderland with Santa's sleigh flying overhead"
     ar
-    ar-modes="scene-viewer webxr quick-look"
+    ar-modes="webxr scene-viewer quick-look"
     ar-placement="floor"
     ar-scale="auto"
     autoplay
@@ -125,13 +134,14 @@
     shadow-softness="0.8"
     exposure="1.1"
     environment-image="neutral"
-    interaction-prompt="none"
-  ></model-viewer>
+  >
+    <button slot="ar-button" class="ar-slot-btn">📱 View in AR on Floor</button>
+  </model-viewer>
 
   <div class="topbar">
     <div class="pill">
       <div class="title">🎄 Christmas Wonderland</div>
-      <div class="sub">Tree • Santa • Bethlehem • Snowman • Gingerbread • Flying Sleigh</div>
+      <div class="sub">Drag to rotate • Pinch to zoom • Tap AR on supported phones</div>
     </div>
     <div class="links">
       <a class="btn" href="./qr-ar.html">📱 QR AR</a>
@@ -143,32 +153,24 @@
 
   <div class="loader" id="loader">
     <div class="loader-card">
-      <div id="loader-title" style="font-weight:700;font-size:0.92rem;">Loading Christmas village…</div>
+      <div id="loader-title" style="font-weight:700;font-size:0.92rem;">Loading 3D Christmas scene…</div>
       <div class="track"><div class="fill" id="fill"></div></div>
       <div class="pct" id="pct">0%</div>
     </div>
   </div>
 
   <div class="bottom">
-    <div class="steps">
-      Tap <b>View in AR</b> → point at the <b>floor</b> and move your phone slowly →
-      tap the floor to place. Pinch to resize, drag to move.
-    </div>
     <div class="row">
-      <select class="btn" id="sel-model" aria-label="Model">
-        <option value="./village.glb">🎄 Full Village</option>
-        <option value="./glbs/ginger.glb">🍪 Gingerbread (small test)</option>
-        <option value="./glbs/tree.glb">🎄 Tree</option>
-        <option value="./glbs/santa.glb">🎅 Santa</option>
-        <option value="./glbs/cart.glb">🛷 Sleigh</option>
-      </select>
-      <select class="btn" id="sel-mode" aria-label="AR engine">
-        <option value="scene-viewer webxr quick-look">AR: Auto</option>
-        <option value="scene-viewer quick-look">AR: Google Scene Viewer</option>
-        <option value="webxr quick-look">AR: In-browser WebXR</option>
+      <select class="btn" id="sel-model" aria-label="Select 3D Model">
+        <option value="./village.glb">🎄 Full Village (All-in-One)</option>
+        <option value="./glbs/cart.glb">🛷 Santa's Sleigh</option>
+        <option value="./glbs/tree.glb">🎄 Christmas Tree</option>
+        <option value="./glbs/santa.glb">🎅 Santa Claus</option>
+        <option value="./glbs/ginger.glb">🍪 Gingerbread Man</option>
+        <option value="./glbs/snowman.glb">⛄ Snowman</option>
+        <option value="./glbs/bethlehem.glb">⭐ Bethlehem</option>
       </select>
     </div>
-    <button class="btn ar-main" id="btn-ar" disabled>📱 View in AR on Floor</button>
     <div class="row">
       <button class="btn" id="btn-play">⏸ Pause</button>
       <button class="btn" id="btn-rotate">🔄 Auto-Rotate</button>
@@ -178,13 +180,21 @@
 
   <script>
     const mv = document.getElementById("mv");
-    const btnAR = document.getElementById("btn-ar");
+    const selModel = document.getElementById("sel-model");
     const loader = document.getElementById("loader");
     const fill = document.getElementById("fill");
     const pct = document.getElementById("pct");
     const toast = document.getElementById("toast");
+    const btnPlay = document.getElementById("btn-play");
+    const btnRotate = document.getElementById("btn-rotate");
 
-    function showToast(msg) { toast.textContent = msg; toast.classList.add("show"); }
+    let toastTimer = null;
+    function showToast(msg, ms = 6000) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      if (ms > 0) toastTimer = setTimeout(() => toast.classList.remove("show"), ms);
+    }
 
     mv.addEventListener("progress", (e) => {
       const p = Math.round((e.detail.totalProgress || 0) * 100);
@@ -194,89 +204,50 @@
 
     mv.addEventListener("load", () => {
       loader.classList.add("done");
-      btnAR.disabled = false;
-      if (!mv.canActivateAR) {
-        btnAR.textContent = "📱 AR not available on this device";
-        const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-        showToast(ios
-          ? "Open this page in Safari on your iPhone to use AR (Quick Look)."
-          : "AR needs Google Chrome on an ARCore-supported Android phone (over HTTPS). You can still explore the 3D view here.");
+      const hasAnims = mv.availableAnimations && mv.availableAnimations.length > 0;
+      if (hasAnims) {
+        mv.play();
+        playing = true;
+        btnPlay.disabled = false;
+        btnPlay.textContent = "⏸ Pause";
+      } else {
+        playing = false;
+        btnPlay.disabled = true;
+        btnPlay.textContent = "⏹ Static";
       }
     });
 
     mv.addEventListener("error", () => {
+      const failed = mv.getAttribute("src") || "";
+      if (failed.includes("village.glb")) {
+        // Fallback automatically if village.glb isn't uploaded yet
+        selModel.value = "./glbs/cart.glb";
+        fill.style.width = "0%";
+        pct.textContent = "0%";
+        mv.src = "./glbs/cart.glb";
+        showToast("village.glb not found yet — showing Santa's Sleigh instead.");
+        return;
+      }
       loader.classList.add("done");
-      showToast("Could not load " + mv.getAttribute("src") + ". Make sure the file exists next to index.html and is pushed to your host.");
+      showToast("Could not load " + failed + ". Make sure it is pushed to your host.", 0);
     });
 
-    mv.addEventListener("ar-status", (e) => {
-      if (e.detail.status === "failed") {
-        showToast("AR could not start. Allow camera permission and use Chrome (Android) or Safari (iPhone).");
-      }
-    });
-
-    function diag() {
-      return " [secure=" + window.isSecureContext + ", canAR=" + mv.canActivateAR +
-        ", " + (/Android/i.test(navigator.userAgent) ? "Android" : /iPhone|iPad/i.test(navigator.userAgent) ? "iOS" : "Desktop") + "]";
-    }
-
-    btnAR.addEventListener("click", async () => {
-      toast.classList.remove("show");
-      const ua = navigator.userAgent;
-      const isAndroid = /Android/i.test(ua);
-      const isIOS = /iPhone|iPad|iPod/i.test(ua);
-
-      if (!isAndroid && !isIOS) {
-        showToast("AR only works on a phone. Open this link on your Android (Chrome) or iPhone (Safari)." + diag());
-        return;
-      }
-      if (/FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(ua)) {
-        showToast("You are in an in-app browser. Open this link in Chrome (Android) or Safari (iPhone)." + diag());
-        return;
-      }
-
-      if (mv.canActivateAR) {
-        try { await mv.activateAR(); } catch (e) { showToast("AR failed to start: " + (e.message || e) + diag()); }
-        return;
-      }
-
-      // Direct Android fallback: launch Google Scene Viewer (ARCore) ourselves
-      if (isAndroid) {
-        const file = new URL(mv.getAttribute("src"), location.href).href;
-        const intent = "intent://arvr.google.com/scene-viewer/1.0?file=" + encodeURIComponent(file) +
-          "&mode=ar_only&resizable=true&title=" + encodeURIComponent("Christmas Wonderland") +
-          "#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;" +
-          "S.browser_fallback_url=" + encodeURIComponent("https://play.google.com/store/apps/details?id=com.google.ar.core") + ";end;";
-        window.location.href = intent;
-        return;
-      }
-      showToast("AR is not available in this browser. Use Safari on iPhone." + diag());
-    });
-
-    const selModel = document.getElementById("sel-model");
-    const selMode = document.getElementById("sel-mode");
     selModel.addEventListener("change", () => {
-      btnAR.disabled = true;
-      btnAR.textContent = "📱 View in AR on Floor";
       loader.classList.remove("done");
       fill.style.width = "0%";
       pct.textContent = "0%";
       toast.classList.remove("show");
       mv.src = selModel.value;
     });
-    selMode.addEventListener("change", () => {
-      mv.setAttribute("ar-modes", selMode.value);
-    });
 
-    const btnPlay = document.getElementById("btn-play");
     let playing = true;
     btnPlay.addEventListener("click", () => {
+      if (btnPlay.disabled) return;
       playing = !playing;
       if (playing) mv.play(); else mv.pause();
       btnPlay.textContent = playing ? "⏸ Pause" : "▶ Play";
     });
 
-    const btnRotate = document.getElementById("btn-rotate");
     btnRotate.addEventListener("click", () => {
       const on = !mv.hasAttribute("auto-rotate");
       if (on) mv.setAttribute("auto-rotate", ""); else mv.removeAttribute("auto-rotate");
