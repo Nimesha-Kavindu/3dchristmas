@@ -154,6 +154,20 @@
       Tap <b>View in AR</b> → point at the <b>floor</b> and move your phone slowly →
       tap the floor to place. Pinch to resize, drag to move.
     </div>
+    <div class="row">
+      <select class="btn" id="sel-model" aria-label="Model">
+        <option value="./village.glb">🎄 Full Village</option>
+        <option value="./glbs/ginger.glb">🍪 Gingerbread (small test)</option>
+        <option value="./glbs/tree.glb">🎄 Tree</option>
+        <option value="./glbs/santa.glb">🎅 Santa</option>
+        <option value="./glbs/cart.glb">🛷 Sleigh</option>
+      </select>
+      <select class="btn" id="sel-mode" aria-label="AR engine">
+        <option value="scene-viewer webxr quick-look">AR: Auto</option>
+        <option value="scene-viewer quick-look">AR: Google Scene Viewer</option>
+        <option value="webxr quick-look">AR: In-browser WebXR</option>
+      </select>
+    </div>
     <button class="btn ar-main" id="btn-ar" disabled>📱 View in AR on Floor</button>
     <div class="row">
       <button class="btn" id="btn-play">⏸ Pause</button>
@@ -192,7 +206,7 @@
 
     mv.addEventListener("error", () => {
       loader.classList.add("done");
-      showToast("Could not load village.glb. Make sure village.glb is next to index.html and pushed to your host.");
+      showToast("Could not load " + mv.getAttribute("src") + ". Make sure the file exists next to index.html and is pushed to your host.");
     });
 
     mv.addEventListener("ar-status", (e) => {
@@ -228,7 +242,7 @@
 
       // Direct Android fallback: launch Google Scene Viewer (ARCore) ourselves
       if (isAndroid) {
-        const file = new URL("./village.glb", location.href).href;
+        const file = new URL(mv.getAttribute("src"), location.href).href;
         const intent = "intent://arvr.google.com/scene-viewer/1.0?file=" + encodeURIComponent(file) +
           "&mode=ar_only&resizable=true&title=" + encodeURIComponent("Christmas Wonderland") +
           "#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;" +
@@ -237,6 +251,21 @@
         return;
       }
       showToast("AR is not available in this browser. Use Safari on iPhone." + diag());
+    });
+
+    const selModel = document.getElementById("sel-model");
+    const selMode = document.getElementById("sel-mode");
+    selModel.addEventListener("change", () => {
+      btnAR.disabled = true;
+      btnAR.textContent = "📱 View in AR on Floor";
+      loader.classList.remove("done");
+      fill.style.width = "0%";
+      pct.textContent = "0%";
+      toast.classList.remove("show");
+      mv.src = selModel.value;
+    });
+    selMode.addEventListener("change", () => {
+      mv.setAttribute("ar-modes", selMode.value);
     });
 
     const btnPlay = document.getElementById("btn-play");
