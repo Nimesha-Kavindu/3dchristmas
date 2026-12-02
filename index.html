@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Christmas Gallery — Interactive WebAR Viewer</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: radial-gradient(circle at 50% 20%, #1b2845 0%, #0d1321 65%, #070b14 100%);
+      --bg-warm: radial-gradient(circle at 50% 25%, #3a1f2b 0%, #1c1018 65%, #0e080c 100%);
+      --bg-light: radial-gradient(circle at 50% 20%, #f8fafc 0%, #e2e8f0 70%, #cbd5e1 100%);
+      --panel-bg: rgba(15, 23, 42, 0.72);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-red: #dc2626;
+      --accent-gold: #f59e0b;
+      --accent-green: #16a34a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+    }
+
+    body.theme-warm { background: var(--bg-warm); }
+    body.theme-light {
+      background: var(--bg-light);
+      color: #0f172a;
+    }
+
+    /* Subtle animated snow canvas */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.65;
+    }
+    body.theme-light #snow-canvas { opacity: 0.25; }
+
+    /* Main 3D viewport */
+    .stage {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+    }
+
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      --poster-color: transparent;
+      --progress-bar-color: transparent;
+    }
+
+    /* Top header bar */
+    .topbar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .brand, .top-actions {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+      color: #f8fafc;
+    }
+
+    .brand-icon {
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+
+    .brand-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .brand-sub {
+      font-size: 0.74rem;
+      color: #cbd5e1;
+    }
+
+    /* Theme pills */
+    .icon-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .icon-btn:active { transform: scale(0.97); }
+
+    .icon-btn.active {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      border-color: rgba(252, 165, 165, 0.55);
+      color: #fff;
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Loading overlay */
+    .loader-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .loader-overlay.visible {
+      opacity: 1;
+    }
+
+    .loader-card {
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(16px);
+      border-radius: 16px;
+      padding: 18px 24px;
+      min-width: 260px;
+      max-width: 90vw;
+      text-align: center;
+      color: #f8fafc;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .loader-title {
+      font-size: 0.92rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #dc2626, #f59e0b, #22c55e);
+      border-radius: 999px;
+      transition: width 0.12s linear;
+    }
+
+    .loader-pct {
+      font-size: 0.78rem;
+      color: #cbd5e1;
+    }
+
+    /* Error notice (e.g. file:// protocol) */
+    .error-banner {
+      position: fixed;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      max-width: 560px;
+      width: calc(100% - 32px);
+      background: rgba(127, 29, 29, 0.92);
+      border: 1px solid rgba(252, 165, 165, 0.45);
+      color: #fef2f2;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+      display: none;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .error-banner.visible { display: block; }
+    .error-banner code {
+      background: rgba(0, 0, 0, 0.35);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.8rem;
+    }
+
+    /* Bottom Dock: Controls + Model Selector */
+    .dock {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 10;
+      width: min(920px, calc(100% - 24px));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .controls-bar, .models-bar {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 16px;
+      padding: 10px 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+      color: #f8fafc;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .speed-select, .exposure-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 5px 9px;
+    }
+
+    .speed-select select {
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .speed-select select option {
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    .exposure-wrap input[type="range"] {
+      width: 78px;
+      accent-color: #f59e0b;
+      cursor: pointer;
+    }
+
+    .models-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.25) transparent;
+    }
+
+    .model-card {
+      flex: 1 0 148px;
+      appearance: none;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: #f8fafc;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .model-card:hover {
+      background: rgba(255, 255, 255, 0.13);
+      transform: translateY(-1px);
+    }
+
+    .model-card.active {
+      background: linear-gradient(135deg, rgba(220, 38, 38, 0.38), rgba(245, 158, 11, 0.22));
+      border-color: rgba(251, 191, 36, 0.72);
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.25) inset;
+    }
+
+    .model-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .model-emoji { font-size: 1.15rem; }
+
+    .badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .badge.static {
+      background: rgba(148, 163, 184, 0.18);
+      color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+
+    .model-name {
+      font-size: 0.85rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .model-meta {
+      font-size: 0.72rem;
+      color: #cbd5e1;
+    }
+
+    /* Custom AR button inside model-viewer */
+    .ar-btn {
+      position: absolute;
+      right: 16px;
+      top: 76px;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff;
+      border: 1px solid rgba(134, 239, 172, 0.5);
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    @media (max-width: 680px) {
+      .brand-sub { display: none; }
+      .topbar { top: 10px; left: 10px; right: 10px; }
+      .dock { bottom: 10px; width: calc(100% - 20px); }
+      .model-card { flex: 0 0 142px; padding: 8px 10px; }
+      .controls-bar { padding: 8px 10px; }
+      .exposure-wrap { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">🎄</span>
+      <div>
+        <div class="brand-title" id="scene-title">Santa's Sleigh &amp; Reindeer</div>
+        <div class="brand-sub" id="scene-subtitle">Drag to orbit • Scroll to zoom • Tap AR on mobile</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-theme" title="Switch background theme">🌙 Night</button>
+      <button class="icon-btn active" id="btn-snow" title="Toggle snow">❄️ Snow</button>
+    </div>
+  </header>
+
+  <div class="error-banner" id="error-banner"></div>
+
+  <div class="loader-overlay visible" id="loader-overlay">
+    <div class="loader-card">
+      <div class="loader-title" id="loader-title">Loading 3D Model...</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <div class="loader-pct" id="loader-pct">0%</div>
+    </div>
+  </div>
+
+  <main class="stage">
+    <model-viewer
+      id="viewer"
+      src="./glbs/cart.glb"
+      alt="3D Christmas Model"
+      autoplay
+      camera-controls
+      touch-action="pan-y"
+      shadow-intensity="0.85"
+      shadow-softness="0.7"
+      exposure="1.05"
+      environment-image="neutral"
+      ar
+      ar-modes="webxr scene-viewer quick-look"
+      ar-scale="auto"
+      interaction-prompt="auto"
+    >
+      <button slot="ar-button" class="ar-btn">📱 View in AR</button>
+    </model-viewer>
+  </main>
+
+  <section class="dock" aria-label="3D Viewer Controls">
+    <div class="controls-bar">
+      <div class="ctrl-group">
+        <button class="icon-btn active" id="btn-play">⏸ Pause</button>
+        <label class="speed-select">
+          Speed
+          <select id="speed-select" aria-label="Animation speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+          </select>
+        </label>
+        <button class="icon-btn" id="btn-rotate">🔄 Auto-Rotate</button>
+        <button class="icon-btn" id="btn-reset">🎯 Reset View</button>
+      </div>
+
+      <div class="ctrl-group">
+        <label class="exposure-wrap">
+          ☀️ Light
+          <input type="range" id="exposure-slider" min="0.5" max="1.8" step="0.05" value="1.05" />
+        </label>
+      </div>
+    </div>
+
+    <div class="models-bar" id="models-bar" role="tablist" aria-label="Christmas 3D Models"></div>
+  </section>
+
+  <script>
+    const MODELS = [
+      {
+        id: "cart",
+        name: "Santa's Sleigh",
+        emoji: "🛷",
+        file: "./glbs/cart.glb",
+        size: "7.4 MB",
+        animated: true,
+        animation: "Sleigh_Ride_Animation",
+        orbit: "38deg 72deg 105%",
+        target: "auto",
+        description: "Animated sleigh, waving Santa & two trotting reindeer"
+      },
+      {
+        id: "tree",
+        name: "Christmas Tree",
+        emoji: "🎄",
+        file: "./glbs/tree.glb",
+        size: "14.6 MB",
+        animated: true,
+        animation: "Christmas_Tree_Animation",
+        orbit: "25deg 75deg 105%",
+        target: "auto",
+        description: "Decorated tree with orbiting toy train & falling snow"
+      },
+      {
+        id: "ginger",
+        name: "Gingerbread Man",
+        emoji: "🍪",
+        file: "./glbs/ginger.glb",
+        size: "1.9 MB",
+        animated: true,
+        animation: "Gingerbread_Idle_Animation",
+        orbit: "12deg 80deg 105%",
+        target: "auto",
+        description: "Animated gingerbread man with candy cane & Santa hat"
+      },
+      {
+        id: "santa",
+        name: "Santa Claus",
+        emoji: "🎅",
+        file: "./glbs/santa.glb",
+        size: "48.6 MB",
+        animated: true,
+        animation: "Santa_RingBell_Animation",
+        orbit: "18deg 78deg 105%",
+        target: "auto",
+        description: "Detailed realistic Santa ringing a brass bell with gift sack"
+      },
+      {
+        id: "bethlehem",
+        name: "Bethlehem",
+        emoji: "⭐",
+        file: "./glbs/bethlehem.glb",
+        size: "36.1 MB",
+        animated: false,
+        animation: null,
+        orbit: "30deg 72deg 110%",
+        target: "auto",
+        description: "Bethlehem Nativity diorama scene"
+      }
+    ];
+
+    const viewer = document.getElementById("viewer");
+    const modelsBar = document.getElementById("models-bar");
+    const sceneTitle = document.getElementById("scene-title");
+    const sceneSubtitle = document.getElementById("scene-subtitle");
+    const loaderOverlay = document.getElementById("loader-overlay");
+    const loaderTitle = document.getElementById("loader-title");
+    const progressFill = document.getElementById("progress-fill");
+    const loaderPct = document.getElementById("loader-pct");
+    const errorBanner = document.getElementById("error-banner");
+
+    const btnPlay = document.getElementById("btn-play");
+    const speedSelect = document.getElementById("speed-select");
+    const btnRotate = document.getElementById("btn-rotate");
+    const btnReset = document.getElementById("btn-reset");
+    const exposureSlider = document.getElementById("exposure-slider");
+    const btnTheme = document.getElementById("btn-theme");
+    const btnSnow = document.getElementById("btn-snow");
+
+    let currentModel = MODELS[0];
+    let isPlaying = true;
+
+    // Warn if opened directly via file:// (browsers block GLB fetch over file://)
+    if (window.location.protocol === "file:") {
+      errorBanner.innerHTML =
+        "<strong>Local file preview notice:</strong> Browsers block loading <code>.glb</code> files over <code>file://</code>. " +
+        "Host this folder on <strong>GitHub Pages</strong> or run <code>python -m http.server 8000</code> and open <code>http://localhost:8000</code>.";
+      errorBanner.classList.add("visible");
+    }
+
+    // Build model selector buttons
+    function renderModelCards() {
+      modelsBar.innerHTML = "";
+      MODELS.forEach((m) => {
+        const btn = document.createElement("button");
+        btn.className = "model-card" + (m.id === currentModel.id ? " active" : "");
+        btn.dataset.id = m.id;
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", String(m.id === currentModel.id));
+        btn.innerHTML = `
+          <div class="model-card-top">
+            <span class="model-emoji">${m.emoji}</span>
+            <span class="badge ${m.animated ? "" : "static"}">${m.animated ? "Animated" : "Static"}</span>
+          </div>
+          <div class="model-name">${m.name}</div>
+          <div class="model-meta">${m.size}</div>
+        `;
+        btn.addEventListener("click", () => selectModel(m.id, true));
+        modelsBar.appendChild(btn);
+      });
+    }
+
+    function updatePlayButton() {
+      const hasAnims = viewer.availableAnimations && viewer.availableAnimations.length > 0;
+      if (!currentModel.animated && !hasAnims) {
+        btnPlay.disabled = true;
+        btnPlay.classList.remove("active");
+        btnPlay.textContent = "⏹ Static";
+        speedSelect.disabled = true;
+        return;
+      }
+      btnPlay.disabled = false;
+      speedSelect.disabled = false;
+      if (isPlaying) {
+        btnPlay.classList.add("active");
+        btnPlay.textContent = "⏸ Pause";
+      } else {
+        btnPlay.classList.remove("active");
+        btnPlay.textContent = "▶ Play";
+      }
+    }
+
+    function selectModel(id, updateUrl = false) {
+      const found = MODELS.find((m) => m.id === id) || MODELS[0];
+      currentModel = found;
+
+      // Update active card styling
+      document.querySelectorAll(".model-card").forEach((el) => {
+        const active = el.dataset.id === found.id;
+        el.classList.toggle("active", active);
+        el.setAttribute("aria-selected", String(active));
+      });
+
+      sceneTitle.textContent = `${found.emoji} ${found.name}`;
+      sceneSubtitle.textContent = found.description;
+
+      // Show loader
+      loaderTitle.textContent = `Loading ${found.name} (${found.size})...`;
+      progressFill.style.width = "0%";
+      loaderPct.textContent = "0%";
+      loaderOverlay.classList.add("visible");
+
+      // Load GLB
+      viewer.cameraOrbit = found.orbit;
+      viewer.cameraTarget = found.target;
+      viewer.src = found.file;
+
+      if (updateUrl && window.location.protocol !== "file:") {
+        const url = new URL(window.location.href);
+        url.searchParams.set("model", found.id);
+        window.history.replaceState({}, "", url.toString());
+      }
+    }
+
+    viewer.addEventListener("progress", (e) => {
+      const pct = Math.round((e.detail.totalProgress || 0) * 100);
+      progressFill.style.width = pct + "%";
+      loaderPct.textContent = pct + "%";
+    });
+
+    viewer.addEventListener("load", () => {
+      loaderOverlay.classList.remove("visible");
+      const anims = viewer.availableAnimations || [];
+      if (anims.length > 0) {
+        viewer.animationName = currentModel.animation && anims.includes(currentModel.animation)
+          ? currentModel.animation
+          : anims[0];
+        viewer.timeScale = parseFloat(speedSelect.value) || 1.0;
+        isPlaying = true;
+        viewer.play();
+      } else {
+        isPlaying = false;
+      }
+      updatePlayButton();
+    });
+
+    viewer.addEventListener("error", () => {
+      loaderOverlay.classList.remove("visible");
+      if (window.location.protocol !== "file:") {
+        errorBanner.innerHTML =
+          `<strong>Could not load</strong> <code>${currentModel.file}</code>. ` +
+          `Make sure the <code>glbs/</code> folder is committed alongside <code>index.html</code>.`;
+        errorBanner.classList.add("visible");
+      }
+    });
+
+    // Playback controls
+    btnPlay.addEventListener("click", () => {
+      if (btnPlay.disabled) return;
+      if (isPlaying) {
+        viewer.pause();
+        isPlaying = false;
+      } else {
+        viewer.play();
+        isPlaying = true;
+      }
+      updatePlayButton();
+    });
+
+    speedSelect.addEventListener("change", () => {
+      viewer.timeScale = parseFloat(speedSelect.value) || 1.0;
+    });
+
+    btnRotate.addEventListener("click", () => {
+      const enabled = !viewer.hasAttribute("auto-rotate");
+      if (enabled) {
+        viewer.setAttribute("auto-rotate", "");
+      } else {
+        viewer.removeAttribute("auto-rotate");
+      }
+      btnRotate.classList.toggle("active", enabled);
+    });
+
+    btnReset.addEventListener("click", () => {
+      viewer.cameraOrbit = currentModel.orbit;
+      viewer.cameraTarget = currentModel.target;
+      viewer.fieldOfView = "auto";
+    });
+
+    exposureSlider.addEventListener("input", () => {
+      viewer.exposure = parseFloat(exposureSlider.value);
+    });
+
+    // Background theme switcher
+    const themes = [
+      { cls: "", label: "🌙 Night" },
+      { cls: "theme-warm", label: "🕯️ Warm" },
+      { cls: "theme-light", label: "☀️ Light" }
+    ];
+    let themeIdx = 0;
+    btnTheme.addEventListener("click", () => {
+      if (themes[themeIdx].cls) document.body.classList.remove(themes[themeIdx].cls);
+      themeIdx = (themeIdx + 1) % themes.length;
+      if (themes[themeIdx].cls) document.body.classList.add(themes[themeIdx].cls);
+      btnTheme.textContent = themes[themeIdx].label;
+    });
+
+    // Lightweight snowfall background
+    const canvas = document.getElementById("snow-canvas");
+    const ctx = canvas.getContext("2d");
+    let snowEnabled = true;
+    let flakes = [];
+
+    function resizeSnow() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const count = Math.min(90, Math.floor(window.innerWidth / 16));
+      flakes = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 2.2 + 0.8,
+        vy: Math.random() * 0.8 + 0.35,
+        vx: (Math.random() - 0.5) * 0.45
+      }));
+    }
+
+    function drawSnow() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (snowEnabled) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.beginPath();
+        for (const f of flakes) {
+          f.y += f.vy;
+          f.x += f.vx;
+          if (f.y > canvas.height) { f.y = -4; f.x = Math.random() * canvas.width; }
+          if (f.x > canvas.width) f.x = 0;
+          if (f.x < 0) f.x = canvas.width;
+          ctx.moveTo(f.x, f.y);
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+      requestAnimationFrame(drawSnow);
+    }
+
+    btnSnow.addEventListener("click", () => {
+      snowEnabled = !snowEnabled;
+      btnSnow.classList.toggle("active", snowEnabled);
+    });
+
+    window.addEventListener("resize", resizeSnow);
+    resizeSnow();
+    drawSnow();
+
+    // Initial load (supports ?model=santa, ?model=tree, etc.)
+    const params = new URLSearchParams(window.location.search);
+    const initialId = params.get("model") || "cart";
+    renderModelCards();
+    selectModel(initialId, false);
+  </script>
+</body>
+</html>
