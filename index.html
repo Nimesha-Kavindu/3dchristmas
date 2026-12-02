@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>3D Christmas Gallery — Interactive WebAR Viewer</title>
+  <script>
+    self.ModelViewerElement = self.ModelViewerElement || {};
+    self.ModelViewerElement.meshoptDecoderLocation = "https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.js";
+  </script>
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
   <style>
     :root {
@@ -636,7 +640,10 @@
       sceneTitle.textContent = `${found.emoji} ${found.name}`;
       sceneSubtitle.textContent = found.description;
 
-      // Show loader
+      // Show loader & clear any previous load error
+      if (window.location.protocol !== "file:") {
+        errorBanner.classList.remove("visible");
+      }
       loaderTitle.textContent = `Loading ${found.name} (${found.size})...`;
       progressFill.style.width = "0%";
       loaderPct.textContent = "0%";
