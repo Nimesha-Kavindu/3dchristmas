@@ -593,15 +593,15 @@
         return;
       }
 
-      // Check that target.mind exists before starting camera
+      // Check that targets.mind exists before starting camera
       try {
-        const res = await fetch("./target.mind", { method: "HEAD" });
-        if (!res.ok) throw new Error("Missing target.mind");
+        const res = await fetch("./targets.mind", { method: "HEAD" });
+        if (!res.ok) throw new Error("Missing targets.mind");
       } catch {
         showError(
-          '<strong>Missing <code>target.mind</code>!</strong> Compile your QR image into <code>target.mind</code> using ' +
+          '<strong>Missing <code>targets.mind</code>!</strong> Compile your QR image into <code>targets.mind</code> using ' +
           '<a href="https://hiukim.github.io/mind-ar-js-doc/tools/compile" target="_blank" rel="noopener">MindAR Target Compiler</a>, ' +
-          'put <code>target.mind</code> next to <code>index.html</code>, and push.'
+          'put <code>targets.mind</code> next to <code>index.html</code>, and push.'
         );
         return;
       }
@@ -618,7 +618,7 @@
       try {
         mindarThree = new MindARThree({
           container: arContainer,
-          imageTargetSrc: "./target.mind",
+          imageTargetSrc: "./targets.mind",
           uiScanning: "no",
           uiLoading: "no",
           filterMinCF: 0.0005,
