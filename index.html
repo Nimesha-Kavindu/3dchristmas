@@ -413,6 +413,26 @@
     .error-toast.visible {
       display: block;
     }
+
+    /* Visual tap ripple when user taps the floor on screen */
+    .tap-ripple {
+      position: fixed;
+      z-index: 9;
+      width: 72px;
+      height: 72px;
+      margin-left: -36px;
+      margin-top: -36px;
+      border-radius: 50%;
+      border: 3px solid #fbbf24;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.7);
+      pointer-events: none;
+      animation: rippleOut 0.55s ease-out forwards;
+    }
+
+    @keyframes rippleOut {
+      0% { transform: scale(0.35); opacity: 1; }
+      100% { transform: scale(1.7); opacity: 0; }
+    }
   </style>
 </head>
 
@@ -440,14 +460,14 @@
 
       <div class="launch-card" id="launch-card">
         <div class="launch-emoji">🎅🛷🎄</div>
-        <h1>Open in Augmented Reality</h1>
+        <h1>Tap Floor to Place in AR</h1>
         <p>
-          Point your camera at a <strong>table or floor</strong> to place the Christmas Tree, Santa,
-          Bethlehem, Snowman &amp; Gingerbread Man on the ground—with <strong>Santa's Sleigh flying overhead in the
-            sky</strong>!
+          Open your camera and <strong>tap anywhere on your floor or table</strong>.
+          The Christmas Tree, Santa, Bethlehem, Snowman &amp; Gingerbread Man will appear right where you tapped—with
+          <strong>Santa's Sleigh flying overhead in the sky</strong>!
         </p>
         <div class="launch-actions">
-          <button class="btn btn-primary btn-lg" id="btn-start-ar">📷 Open Camera &amp; Place in AR</button>
+          <button class="btn btn-primary btn-lg" id="btn-start-ar">📷 Open Camera &amp; Tap Floor</button>
           <button class="btn btn-lg" id="btn-preview-3d">🌐 View in 3D Mode (No Camera)</button>
         </div>
       </div>
@@ -602,81 +622,99 @@
     }
 
     // =========================================================================
-    // 2. THREE.JS RENDERER, SCENE, LIGHTING & VILLAGE ROOT
+    // 2. THREE.JS RENDERER, SCENE, LIGHTING & VILLAGE ROOT (MOBILE OPTIMIZED)
     // =========================================================================
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 820;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.xr.enabled = true;
+    renderer.shadowMap.enabled = !isMobile;
+    if (!isMobile) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
 
     const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.02, 40);
-    camera.position.set(0.0, 0.95, 1.85);
+    camera.position.set(0.0, 1.05, 1.95);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
-    controls.target.set(0, 0.38, 0);
+    controls.target.set(0, 0.30, 0);
     controls.minDistance = 0.45;
     controls.maxDistance = 6.0;
     controls.maxPolarAngle = Math.PI * 0.49;
 
     // Warm festive studio lighting (works great both in 3D and AR)
-    const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x3b2f2f, 1.25);
+    const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x3b2f2f, 1.35);
     scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfff7e8, 1.9);
+    const dirLight = new THREE.DirectionalLight(0xfff7e8, 1.85);
     dirLight.position.set(2.5, 4.5, 2.8);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(1024, 1024);
-    dirLight.shadow.camera.near = 0.5;
-    dirLight.shadow.camera.far = 12;
-    dirLight.shadow.camera.left = -1.5;
-    dirLight.shadow.camera.right = 1.5;
-    dirLight.shadow.camera.top = 1.5;
-    dirLight.shadow.camera.bottom = -1.5;
+    if (!isMobile) {
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(1024, 1024);
+      dirLight.shadow.camera.near = 0.5;
+      dirLight.shadow.camera.far = 12;
+      dirLight.shadow.camera.left = -1.5;
+      dirLight.shadow.camera.right = 1.5;
+      dirLight.shadow.camera.top = 1.5;
+      dirLight.shadow.camera.bottom = -1.5;
+    }
     scene.add(dirLight);
 
     const fillLight = new THREE.DirectionalLight(0xbcd8ff, 0.65);
     fillLight.position.set(-2.5, 2.0, -2.0);
     scene.add(fillLight);
 
-    // Master Wonderland group (placed on detected table/floor in AR)
+    // Master Wonderland group (stays hidden until user taps the floor!)
     const villageRoot = new THREE.Group();
+    villageRoot.visible = false;
     scene.add(villageRoot);
 
-    // Subtle soft shadow catcher / snow ring on the ground
-    const groundShadowMat = new THREE.ShadowMaterial({ opacity: 0.28 });
-    const groundShadow = new THREE.Mesh(new THREE.CircleGeometry(0.95, 48), groundShadowMat);
+    // Lightweight radial contact shadow under the village (fast on mobile!)
+    function makeShadowTex() {
+      const c = document.createElement("canvas");
+      c.width = 64; c.height = 64;
+      const g = c.getContext("2d");
+      const grad = g.createRadialGradient(32, 32, 6, 32, 32, 31);
+      grad.addColorStop(0, "rgba(0,0,0,0.40)");
+      grad.addColorStop(0.6, "rgba(0,0,0,0.14)");
+      grad.addColorStop(1, "rgba(0,0,0,0.0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+    const groundShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 1.5),
+      new THREE.MeshBasicMaterial({ map: makeShadowTex(), transparent: true, depthWrite: false })
+    );
     groundShadow.rotation.x = -Math.PI / 2;
-    groundShadow.receiveShadow = true;
+    groundShadow.position.y = 0.002;
     villageRoot.add(groundShadow);
 
-    // Subtle glowing frosty base ring (visible in 3D mode, very faint in AR)
+    // Subtle glowing frosty base ring (visible in 3D mode)
     const previewDisc = new THREE.Mesh(
-      new THREE.RingGeometry(0.68, 0.72, 64),
+      new THREE.RingGeometry(0.68, 0.72, 48),
       new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
     );
     previewDisc.rotation.x = -Math.PI / 2;
-    previewDisc.position.y = 0.002;
+    previewDisc.position.y = 0.004;
     villageRoot.add(previewDisc);
 
-    // Sky container for Santa's Sleigh + magical stardust trail
+    // Sky container for Santa's Sleigh
     const skyGroup = new THREE.Group();
     villageRoot.add(skyGroup);
 
     const sleighPivot = new THREE.Group();
     skyGroup.add(sleighPivot);
 
-    // Magical glowing snow/star particles gently falling around the village
-    const snowCount = 140;
+    // Magical glowing snow particles gently falling around the village
+    const snowCount = isMobile ? 65 : 130;
     const snowPositions = new Float32Array(snowCount * 3);
     for (let i = 0; i < snowCount; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -740,12 +778,14 @@
 
     function normalizeAndPlaceModel(gltf, cfg) {
       const root = gltf.scene;
-      root.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-        }
-      });
+      if (!isMobile) {
+        root.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+        });
+      }
 
       // Compute bounds and scale uniformly to targetHeight
       const box = new THREE.Box3().setFromObject(root);
@@ -800,101 +840,78 @@
     loadAllModelsProgressively();
 
     // =========================================================================
-    // 4. AR MODES: WEBXR (ANDROID) + CAMERA AR (iOS) + 3D PREVIEW (DESKTOP)
+    // 4. TAP-ANYWHERE-IS-FLOOR CAMERA AR (WORKS ON 100% OF PHONES!) + 3D MODE
     // =========================================================================
-    let xrSession = null;
-    let hitTestSource = null;
-    let hitTestSourceRequested = false;
-    let xrPlaced = false;
-
     let cameraStream = null;
     let cameraARMode = false;
-    let cameraPlaced = false;
+    let waitingForFloorTap = false;
+    let popProgress = 1.0; // smooth scale-in animation when tapped!
+    let targetScale = parseFloat(scaleSlider.value);
 
     let isPlaying = true;
     let flightAngle = 0;
     let skyHeight = parseFloat(skySlider.value);
 
-    // Check WebXR support upfront
-    let webxrSupported = false;
-    if (navigator.xr) {
-      navigator.xr.isSessionSupported("immersive-ar").then((ok) => {
-        webxrSupported = ok;
-        if (ok) {
-          btnStartAR.textContent = "📷 Start Surface AR (Table / Floor)";
-        }
-      }).catch(() => { });
+    const raycaster = new THREE.Raycaster();
+    const virtualFloorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); // y = 0 floor
+    const tapNdc = new THREE.Vector2();
+    const tapHit = new THREE.Vector3();
+
+    function spawnTapRipple(x, y) {
+      const el = document.createElement("div");
+      el.className = "tap-ripple";
+      el.style.left = x + "px";
+      el.style.top = y + "px";
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 600);
     }
 
-    async function startWebXR() {
-      hideError();
-      try {
-        const sessionInit = {
-          requiredFeatures: ["hit-test"],
-          optionalFeatures: ["dom-overlay", "light-estimation"],
-          domOverlay: { root: arOverlay }
-        };
-        xrSession = await navigator.xr.requestSession("immersive-ar", sessionInit);
-        renderer.xr.setReferenceSpaceType("local");
-        await renderer.xr.setSession(xrSession);
+    function placeAtScreenTap(clientX, clientY) {
+      spawnTapRipple(clientX, clientY);
 
-        launchCard.classList.add("hidden");
-        btnExitAR.style.display = "inline-flex";
-        btnReposition.style.display = "none";
-        btnPlaceCam.style.display = "none";
-        controls.enabled = false;
-        previewDisc.visible = false;
+      // Convert tap screen position into a ray onto the virtual floor plane (y = 0)
+      tapNdc.x = (clientX / window.innerWidth) * 2 - 1;
+      tapNdc.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(tapNdc, camera);
 
-        xrPlaced = false;
-        villageRoot.visible = false;
-        arHint.textContent = "Point at a table or floor until the gold ring appears, then tap to place!";
-        arHint.classList.add("visible");
-        modeLabel.textContent = "WebXR Surface AR Active";
-
-        const xrController = renderer.xr.getController(0);
-        xrController.addEventListener("select", () => {
-          if (reticle.visible && !xrPlaced) {
-            villageRoot.position.setFromMatrixPosition(reticle.matrix);
-            villageRoot.visible = true;
-            xrPlaced = true;
-            reticle.visible = false;
-            arHint.classList.remove("visible");
-            btnReposition.style.display = "inline-flex";
-          }
-        });
-        scene.add(xrController);
-
-        xrSession.addEventListener("end", () => {
-          xrSession = null;
-          hitTestSource = null;
-          hitTestSourceRequested = false;
-          reticle.visible = false;
-          villageRoot.visible = true;
-          villageRoot.position.set(0, 0, 0);
-          previewDisc.visible = true;
-          controls.enabled = true;
-          btnExitAR.style.display = "none";
-          btnReposition.style.display = "none";
-          arHint.classList.remove("visible");
-          launchCard.classList.remove("hidden");
-          modeLabel.textContent = "5 Ground Models + Flying Sleigh in Sky";
-        });
-      } catch (err) {
-        console.warn("WebXR failed, falling back to Camera AR:", err);
-        await startCameraARFallback();
+      if (raycaster.ray.intersectPlane(virtualFloorPlane, tapHit)) {
+        // Clamp nicely so even taps near the top/edges stay clearly visible
+        tapHit.x = THREE.MathUtils.clamp(tapHit.x, -1.35, 1.35);
+        tapHit.z = THREE.MathUtils.clamp(tapHit.z, -1.8, 0.9);
+        villageRoot.position.set(tapHit.x, 0, tapHit.z);
+        controls.target.set(tapHit.x, 0.32, tapHit.z);
+      } else {
+        villageRoot.position.set(0, 0, 0);
+        controls.target.set(0, 0.32, 0);
       }
+
+      villageRoot.visible = true;
+      popProgress = 0.0; // trigger smooth pop-in animation
+      waitingForFloorTap = false;
+      controls.enabled = true; // allow dragging to rotate & pinching to zoom after placing!
+
+      arHint.classList.remove("visible");
+      btnReposition.style.display = "inline-flex";
+      modeLabel.textContent = "✨ Placed! Drag to turn • Pinch or Size slider to resize";
     }
 
-    async function startCameraARFallback() {
+    // Listen for tap on the canvas when waiting for the user to tap their floor/table
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (cameraARMode && waitingForFloorTap) {
+        placeAtScreenTap(e.clientX, e.clientY);
+      }
+    });
+
+    async function startTapFloorCameraAR() {
       hideError();
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showError("Camera access requires HTTPS (host on GitHub Pages) or localhost. Showing 3D mode instead.");
+        showError("Camera needs HTTPS (Vercel / GitHub Pages). Showing 3D mode instead.");
         enter3DPreview();
         return;
       }
       try {
         cameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false
         });
         videoEl.srcObject = cameraStream;
@@ -902,25 +919,27 @@
         videoEl.classList.add("active");
 
         cameraARMode = true;
-        cameraPlaced = false;
+        waitingForFloorTap = true;
         launchCard.classList.add("hidden");
         btnExitAR.style.display = "inline-flex";
-        btnPlaceCam.style.display = "inline-flex";
+        btnPlaceCam.style.display = "none";
         btnReposition.style.display = "none";
-        previewDisc.visible = true;
+        previewDisc.visible = false;
 
-        // Position camera naturally looking down at a tabletop
-        camera.position.set(0, 0.85, 1.75);
-        controls.target.set(0, 0.35, 0);
-        controls.enabled = true;
-        villageRoot.position.set(0, -0.05, 0);
-        villageRoot.visible = true;
+        // Reset camera to a natural looking-down-at-floor/table angle
+        camera.position.set(0, 1.05, 1.95);
+        controls.target.set(0, 0.25, 0);
+        controls.update();
+        controls.enabled = false; // lock camera while waiting for floor tap
 
-        arHint.textContent = "Aim at your table or floor, adjust Size/Turn, or tap 'Place Here'!";
+        // Keep models HIDDEN until the user taps the floor!
+        villageRoot.visible = false;
+
+        arHint.textContent = "👆 Tap anywhere on your floor or table to place the 3D scene!";
         arHint.classList.add("visible");
-        modeLabel.textContent = "Live Camera AR Mode";
+        modeLabel.textContent = "Tap your floor or table on screen";
       } catch (err) {
-        showError("Could not open camera (" + err.message + "). Showing 3D preview mode.");
+        showError("Could not open camera (" + err.message + "). Showing 3D mode.");
         enter3DPreview();
       }
     }
@@ -933,7 +952,9 @@
       videoEl.srcObject = null;
       videoEl.classList.remove("active");
       cameraARMode = false;
-      cameraPlaced = false;
+      waitingForFloorTap = false;
+      villageRoot.visible = false;
+      villageRoot.position.set(0, 0, 0);
       btnExitAR.style.display = "none";
       btnPlaceCam.style.display = "none";
       btnReposition.style.display = "none";
@@ -945,10 +966,13 @@
     function enter3DPreview() {
       hideError();
       launchCard.classList.add("hidden");
-      villageRoot.visible = true;
-      villageRoot.position.set(0, 0, 0);
-      previewDisc.visible = true;
+      camera.position.set(0, 0.95, 1.85);
+      controls.target.set(0, 0.35, 0);
       controls.enabled = true;
+      villageRoot.position.set(0, 0, 0);
+      villageRoot.scale.setScalar(targetScale);
+      villageRoot.visible = true;
+      previewDisc.visible = true;
       btnExitAR.style.display = "inline-flex";
       btnExitAR.textContent = "📷 AR Menu";
       modeLabel.textContent = "3D Preview — Drag to Orbit, Scroll to Zoom";
@@ -957,49 +981,34 @@
     // Button listeners
     btnStartAR.addEventListener("click", () => {
       btnExitAR.textContent = "✕ Exit AR";
-      if (webxrSupported) {
-        startWebXR();
-      } else {
-        startCameraARFallback();
-      }
+      startTapFloorCameraAR();
     });
 
     btnPreview3D.addEventListener("click", enter3DPreview);
 
     btnExitAR.addEventListener("click", () => {
-      if (xrSession) {
-        xrSession.end();
-      } else if (cameraARMode) {
+      if (cameraARMode) {
         stopCameraAR();
       } else {
+        villageRoot.visible = false;
         btnExitAR.style.display = "none";
         launchCard.classList.remove("hidden");
+        modeLabel.textContent = "5 Ground Models + Flying Sleigh in Sky";
       }
-    });
-
-    btnPlaceCam.addEventListener("click", () => {
-      cameraPlaced = true;
-      arHint.classList.remove("visible");
-      previewDisc.visible = false;
-      btnPlaceCam.style.display = "none";
-      btnReposition.style.display = "inline-flex";
     });
 
     btnReposition.addEventListener("click", () => {
-      if (xrSession) {
-        xrPlaced = false;
-        villageRoot.visible = false;
-        btnReposition.style.display = "none";
-        arHint.textContent = "Move to a new spot on your table or floor and tap to place!";
-        arHint.classList.add("visible");
-      } else if (cameraARMode) {
-        cameraPlaced = false;
-        previewDisc.visible = true;
-        btnReposition.style.display = "none";
-        btnPlaceCam.style.display = "inline-flex";
-        arHint.textContent = "Drag to adjust angle, then tap 'Place Here'!";
-        arHint.classList.add("visible");
-      }
+      if (!cameraARMode) return;
+      waitingForFloorTap = true;
+      villageRoot.visible = false;
+      camera.position.set(0, 1.05, 1.95);
+      controls.target.set(0, 0.25, 0);
+      controls.update();
+      controls.enabled = false;
+      btnReposition.style.display = "none";
+      arHint.textContent = "👆 Tap a new spot on your floor or table!";
+      arHint.classList.add("visible");
+      modeLabel.textContent = "Tap your floor or table on screen";
     });
 
     btnPlay.addEventListener("click", () => {
@@ -1012,8 +1021,8 @@
     });
 
     scaleSlider.addEventListener("input", () => {
-      const s = parseFloat(scaleSlider.value);
-      villageRoot.scale.setScalar(s);
+      targetScale = parseFloat(scaleSlider.value);
+      if (popProgress >= 1.0) villageRoot.scale.setScalar(targetScale);
     });
 
     skySlider.addEventListener("input", () => {
@@ -1032,7 +1041,7 @@
     });
 
     // =========================================================================
-    // 5. ANIMATION LOOP (GROUND MODELS + SKY SLEIGH FLIGHT + SNOW + WEBXR HIT)
+    // 5. ANIMATION LOOP (POP-IN + GROUND MODELS + SKY SLEIGH FLIGHT + SNOW)
     // =========================================================================
     const clock = new THREE.Clock();
 
@@ -1042,8 +1051,15 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    renderer.setAnimationLoop((timestamp, frame) => {
+    renderer.setAnimationLoop(() => {
       const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Smooth magical pop-in when user taps the floor
+      if (popProgress < 1.0) {
+        popProgress = Math.min(1.0, popProgress + dt * 2.8);
+        const easeOut = 1 - Math.pow(1 - popProgress, 3);
+        villageRoot.scale.setScalar(Math.max(0.02, targetScale * easeOut));
+      }
 
       // Update glTF animations & sky sleigh orbit
       if (isPlaying) {
@@ -1057,16 +1073,13 @@
           const y = skyHeight + Math.sin(flightAngle * 2.0) * sleighConfig.bobAmp;
           sleighPivot.position.set(x, y, z);
 
-          // Face along the tangent direction of the sky flight path
           const tx = -Math.sin(flightAngle);
           const tz = Math.cos(flightAngle);
           sleighPivot.rotation.y = Math.atan2(tx, tz);
-          // Subtle bank inward into the turn + gentle pitch with altitude wave
           sleighPivot.rotation.z = 0.14;
           sleighPivot.rotation.x = -Math.cos(flightAngle * 2.0) * 0.08;
         }
 
-        // Gentle falling snowflakes inside the AR village volume
         const pos = snowGeo.attributes.position;
         for (let i = 0; i < snowCount; i++) {
           let py = pos.getY(i) - dt * 0.18;
@@ -1076,33 +1089,7 @@
         pos.needsUpdate = true;
       }
 
-      // WebXR Surface Hit-Testing (detects tables & floors!)
-      if (frame && xrSession && !xrPlaced) {
-        const refSpace = renderer.xr.getReferenceSpace();
-        if (!hitTestSourceRequested) {
-          xrSession.requestReferenceSpace("viewer").then((viewerSpace) => {
-            xrSession.requestHitTestSource({ space: viewerSpace }).then((source) => {
-              hitTestSource = source;
-            });
-          });
-          hitTestSourceRequested = true;
-        }
-        if (hitTestSource) {
-          const results = frame.getHitTestResults(hitTestSource);
-          if (results.length > 0) {
-            const pose = results[0].getPose(refSpace);
-            if (pose) {
-              reticle.visible = true;
-              reticle.matrix.fromArray(pose.transform.matrix);
-              arHint.textContent = "Surface found! Tap anywhere on screen to place Wonderland ✨";
-            }
-          } else {
-            reticle.visible = false;
-          }
-        }
-      }
-
-      if (!xrSession && controls.enabled) {
+      if (controls.enabled) {
         controls.update();
       }
 
