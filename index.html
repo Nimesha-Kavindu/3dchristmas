@@ -466,6 +466,7 @@
     scene.add(fillLight);
 
     const villageRoot = new THREE.Group();
+    villageRoot.visible = false; // Hidden until placed on floor in AR or 3D Mode is chosen
     scene.add(villageRoot);
 
     function makeContactShadowTexture() {
@@ -624,52 +625,55 @@
     })();
 
     // =========================================================================
-    // 4. FLOOR DETECTION WEBXR + INSTANT "PLACE NOW" + iOS CAMERA FALLBACK
+    // 4. TRUE FLOOR DETECTION WEBXR (NO FLOATING MODELS BEFORE FLOOR PLACEMENT)
     // =========================================================================
     let xrSession = null;
     let hitTestSource = null;
     let hitTestSourceRequested = false;
     let xrPlaced = false;
 
-    let cameraStream = null;
-    let cameraARMode = false;
-
     let isPlaying = true;
     let flightAngle = 0;
     let skyHeight = parseFloat(skySlider.value);
 
-    let webxrSupported = false;
-    if (navigator.xr) {
-      navigator.xr.isSessionSupported("immersive-ar").then((ok) => { webxrSupported = ok; }).catch(() => {});
-    }
-
-    const _camPos = new THREE.Vector3();
-    const _camDir = new THREE.Vector3();
-
-    function placeInFrontOfXRCamera() {
-      const xrCam = renderer.xr.getCamera();
-      xrCam.getWorldPosition(_camPos);
-      xrCam.getWorldDirection(_camDir);
-      _camDir.y = 0;
-      if (_camDir.lengthSq() < 0.0001) _camDir.set(0, 0, -1);
-      _camDir.normalize();
-
-      villageRoot.position.set(
-        _camPos.x + _camDir.x * 1.35,
-        _camPos.y - 0.42,
-        _camPos.z + _camDir.z * 1.35
-      );
-      villageRoot.rotation.y = Math.atan2(-_camDir.x, -_camDir.z);
-      villageRoot.visible = true;
-      xrPlaced = true;
-      reticle.visible = false;
-      arHint.classList.remove("visible");
-      btnPlaceNow.style.display = "none";
-      btnReposition.style.display = "inline-flex";
-    }
+    // Single reusable XR tap controller (places models ONLY when floor reticle is visible)
+    const xrController = renderer.xr.getController(0);
+    xrController.addEventListener("select", () => {
+      if (xrSession && reticle.visible && !xrPlaced) {
+        villageRoot.position.setFromMatrixPosition(reticle.matrix);
+        villageRoot.visible = true;
+        xrPlaced = true;
+        reticle.visible = false;
+        arHint.classList.remove("visible");
+        btnReposition.style.display = "inline-flex";
+        modeLabel.textContent = "✨ Placed on Floor — Walk around to explore!";
+      }
+    });
+    scene.add(xrController);
 
     async function startFloorDetectionAR() {
       hideError();
+
+      // Check real WebXR immersive-ar support live on tap (no race condition)
+      let supported = false;
+      if (navigator.xr && navigator.xr.isSessionSupported) {
+        try {
+          supported = await navigator.xr.isSessionSupported("immersive-ar");
+        } catch {
+          supported = false;
+        }
+      }
+
+      if (!supported) {
+        const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+        showError(
+          isIOS
+            ? "iPhone Safari does not support WebXR floor detection. Tap '📱 QR AR' at the top for real desk tracking on iPhone!"
+            : "This browser does not support WebXR floor detection. Open this link in Google Chrome on Android (with ARCore), or tap '📱 QR AR' at the top."
+        );
+        return;
+      }
+
       try {
         const sessionInit = {
           requiredFeatures: ["hit-test"],
@@ -682,31 +686,22 @@
 
         launchCard.classList.add("hidden");
         btnExitAR.style.display = "inline-flex";
-        btnPlaceNow.style.display = "inline-flex";
+        btnPlaceNow.style.display = "none";
         btnReposition.style.display = "none";
         heightWrap.style.display = "none";
         controls.enabled = false;
         previewDisc.visible = false;
 
+        // Keep models strictly hidden until floor is detected and user taps!
         xrPlaced = false;
+        hitTestSource = null;
+        hitTestSourceRequested = false;
+        reticle.visible = false;
         villageRoot.visible = false;
-        arHint.textContent = "Point at a floor or table until the gold ring appears, then tap!";
-        arHint.classList.add("visible");
-        modeLabel.textContent = "Floor Detection AR Active";
 
-        const xrController = renderer.xr.getController(0);
-        xrController.addEventListener("select", () => {
-          if (reticle.visible && !xrPlaced) {
-            villageRoot.position.setFromMatrixPosition(reticle.matrix);
-            villageRoot.visible = true;
-            xrPlaced = true;
-            reticle.visible = false;
-            arHint.classList.remove("visible");
-            btnPlaceNow.style.display = "none";
-            btnReposition.style.display = "inline-flex";
-          }
-        });
-        scene.add(xrController);
+        arHint.textContent = "Slowly move your phone pointing at the floor until the gold ring appears...";
+        arHint.classList.add("visible");
+        modeLabel.textContent = "Scanning for Floor / Table...";
 
         xrSession.addEventListener("end", () => {
           xrSession = null;
@@ -714,75 +709,20 @@
           hitTestSourceRequested = false;
           xrPlaced = false;
           reticle.visible = false;
-          villageRoot.visible = true;
+          villageRoot.visible = false; // Stay clean on landing screen
           villageRoot.position.set(0, 0, 0);
           villageRoot.rotation.y = 0;
-          previewDisc.visible = true;
           controls.enabled = true;
           btnExitAR.style.display = "none";
-          btnPlaceNow.style.display = "none";
           btnReposition.style.display = "none";
           arHint.classList.remove("visible");
           launchCard.classList.remove("hidden");
           modeLabel.textContent = "Floor Detection AR • Ground Village + Flying Sleigh";
         });
       } catch (err) {
-        console.warn("WebXR floor detection unavailable, using Camera AR:", err);
-        await startCameraARFallback();
+        console.error("WebXR floor detection error:", err);
+        showError("Could not start Floor Detection AR: " + (err.message || err) + ". Make sure you are in Google Chrome over HTTPS.");
       }
-    }
-
-    async function startCameraARFallback() {
-      hideError();
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showError("Camera needs HTTPS (Vercel / GitHub Pages). Showing 3D mode.");
-        enter3DPreview();
-        return;
-      }
-      try {
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
-        videoEl.srcObject = cameraStream;
-        await videoEl.play();
-        videoEl.classList.add("active");
-
-        cameraARMode = true;
-        launchCard.classList.add("hidden");
-        btnExitAR.style.display = "inline-flex";
-        btnPlaceNow.style.display = "none";
-        btnReposition.style.display = "none";
-        heightWrap.style.display = "inline-flex";
-        previewDisc.visible = false;
-
-        camera.position.set(0, 0.85, 1.75);
-        controls.target.set(0, 0.34, 0);
-        controls.enabled = true;
-        villageRoot.position.set(0, parseFloat(heightSlider.value), 0);
-        villageRoot.visible = true;
-
-        modeLabel.textContent = "Live Camera AR — Drag to Rotate, Pinch to Zoom";
-      } catch (err) {
-        showError("Camera permission denied (" + err.message + "). Showing 3D mode.");
-        enter3DPreview();
-      }
-    }
-
-    function stopCameraAR() {
-      if (cameraStream) {
-        cameraStream.getTracks().forEach((t) => t.stop());
-        cameraStream = null;
-      }
-      videoEl.srcObject = null;
-      videoEl.classList.remove("active");
-      cameraARMode = false;
-      btnExitAR.style.display = "none";
-      heightWrap.style.display = "none";
-      villageRoot.position.set(0, 0, 0);
-      previewDisc.visible = true;
-      launchCard.classList.remove("hidden");
-      modeLabel.textContent = "Floor Detection AR • Ground Village + Flying Sleigh";
     }
 
     function enter3DPreview() {
@@ -799,33 +739,31 @@
 
     btnStartAR.addEventListener("click", () => {
       btnExitAR.textContent = "✕ Exit AR";
-      if (webxrSupported) startFloorDetectionAR();
-      else startCameraARFallback();
+      startFloorDetectionAR();
     });
 
     btnPreview3D.addEventListener("click", enter3DPreview);
 
     btnExitAR.addEventListener("click", () => {
-      if (xrSession) xrSession.end();
-      else if (cameraARMode) stopCameraAR();
-      else {
+      if (xrSession) {
+        xrSession.end();
+      } else {
+        villageRoot.visible = false;
         btnExitAR.style.display = "none";
         launchCard.classList.remove("hidden");
+        modeLabel.textContent = "Floor Detection AR • Ground Village + Flying Sleigh";
       }
-    });
-
-    btnPlaceNow.addEventListener("click", () => {
-      if (xrSession && !xrPlaced) placeInFrontOfXRCamera();
     });
 
     btnReposition.addEventListener("click", () => {
       if (!xrSession) return;
       xrPlaced = false;
       villageRoot.visible = false;
+      reticle.visible = false;
       btnReposition.style.display = "none";
-      btnPlaceNow.style.display = "inline-flex";
-      arHint.textContent = "Move to a new spot on your floor or table and tap to place!";
+      arHint.textContent = "Point at a new floor or table spot until the gold ring appears, then tap!";
       arHint.classList.add("visible");
+      modeLabel.textContent = "Scanning for Floor / Table...";
     });
 
     btnPlay.addEventListener("click", () => {
