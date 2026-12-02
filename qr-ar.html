@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Christmas Wonderland — QR Desk AR</title>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --glass: rgba(12, 19, 36, 0.76);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --gold: #fbbf24;
+      --green: #16a34a;
+      --red: #dc2626;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 20%, #1b2845 0%, #0b1120 70%, #050811 100%);
+      color: var(--text);
+      touch-action: none;
+    }
+
+    #ar-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    #preview-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      display: none;
+    }
+    #preview-container.active { display: block; }
+
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom));
+    }
+
+    .topbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pill {
+      pointer-events: auto;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 14px;
+      padding: 8px 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    }
+
+    .brand-title {
+      font-size: 0.92rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-sub {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .top-btns {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: var(--glass);
+      color: var(--text);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 11px;
+      padding: 8px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      transition: transform 0.12s ease, background 0.16s ease;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.96); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border-color: rgba(134, 239, 172, 0.55);
+      box-shadow: 0 8px 24px rgba(22, 163, 74, 0.35);
+    }
+
+    .btn-red {
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      border-color: rgba(252, 165, 165, 0.5);
+    }
+
+    .center-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      margin: auto 0;
+    }
+
+    .launch-card {
+      pointer-events: auto;
+      background: rgba(10, 16, 30, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 22px;
+      padding: 20px;
+      width: min(390px, calc(100vw - 26px));
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .launch-card.hidden { display: none; }
+
+    .launch-emoji { font-size: 2.2rem; margin-bottom: 6px; }
+    .launch-card h1 { font-size: 1.2rem; font-weight: 800; margin-bottom: 6px; }
+    .launch-card p {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 15px;
+    }
+
+    .launch-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .btn-lg {
+      width: 100%;
+      justify-content: center;
+      padding: 13px 16px;
+      font-size: 0.92rem;
+      border-radius: 14px;
+    }
+
+    .scanner-frame {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+    }
+    .scanner-frame.visible { display: flex; }
+
+    .scanner-box {
+      width: min(230px, 58vw);
+      height: min(230px, 58vw);
+      border-radius: 20px;
+      border: 2.5px dashed rgba(251, 191, 36, 0.85);
+      box-shadow: 0 0 0 9999px rgba(4, 8, 18, 0.25) inset;
+      position: relative;
+      animation: scanPulse 1.8s infinite ease-in-out;
+    }
+    @keyframes scanPulse {
+      0%, 100% { border-color: rgba(251, 191, 36, 0.55); transform: scale(0.98); }
+      50% { border-color: rgba(251, 191, 36, 1); transform: scale(1.02); }
+    }
+
+    .scanner-label {
+      background: rgba(12, 19, 36, 0.86);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .error-toast {
+      pointer-events: auto;
+      background: rgba(127, 29, 29, 0.94);
+      border: 1px solid rgba(252, 165, 165, 0.5);
+      color: #fef2f2;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      max-width: min(440px, 92vw);
+      display: none;
+      text-align: center;
+    }
+    .error-toast.visible { display: block; }
+    .error-toast a { color: #fde68a; font-weight: 700; }
+
+    .bottom-dock {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .status-pill {
+      pointer-events: auto;
+      background: rgba(12, 19, 36, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      padding: 5px 13px;
+      font-size: 0.74rem;
+      color: #e2e8f0;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: opacity 0.4s ease;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold);
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+    .status-dot.ready { background: #22c55e; animation: none; }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.35; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+
+    .controls-panel {
+      pointer-events: auto;
+      width: min(520px, 100%);
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 15px;
+      padding: 9px 11px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+    }
+
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .slider-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 4px 8px;
+    }
+    .slider-box input[type="range"] {
+      width: 72px;
+      accent-color: var(--gold);
+    }
+  </style>
+</head>
+<body>
+  <div id="ar-container"></div>
+  <div id="preview-container"></div>
+
+  <div id="ui-overlay">
+    <div class="topbar">
+      <div class="pill">
+        <div class="brand-title">🎄 Christmas QR Desk AR</div>
+        <div class="brand-sub" id="mode-label">Point camera at QR on desk to spawn 3D village</div>
+      </div>
+
+      <div class="top-btns">
+        <a class="btn" href="./index.html" title="Floor Detection AR">🏠 Floor AR</a>
+        <a class="btn" href="./webview.html" title="Inspect single models">🔎 Gallery</a>
+        <button class="btn btn-red" id="btn-stop" style="display:none;">✕ Back</button>
+      </div>
+    </div>
+
+    <div class="center-stack">
+      <div class="error-toast" id="error-toast"></div>
+
+      <div class="scanner-frame" id="scanner-frame">
+        <div class="scanner-box"></div>
+        <div class="scanner-label">📱 Point camera at the QR code on your desk</div>
+      </div>
+
+      <div class="launch-card" id="launch-card">
+        <div class="launch-emoji">🎅🛷🎄</div>
+        <h1>QR Desk AR Experience</h1>
+        <p>
+          Point your phone camera at the <strong>QR code on your desk</strong>.
+          The Christmas Tree, Santa, Bethlehem, Snowman &amp; Gingerbread Man will appear right on the desk—with
+          <strong>Santa's Sleigh flying in the sky above</strong>!
+        </p>
+        <div class="launch-actions">
+          <button class="btn btn-primary btn-lg" id="btn-start-qr-ar">📷 Open Camera &amp; Scan QR on Desk</button>
+          <button class="btn btn-lg" id="btn-start-3d">🌐 Preview in 3D Mode (No QR Needed)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-dock">
+      <div class="status-pill" id="status-pill" style="display:none;">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Loading models (0/6)...</span>
+      </div>
+
+      <div class="controls-panel" id="controls-panel" style="display:none;">
+        <div class="ctrl-row">
+          <button class="btn" id="btn-play">⏸ Pause</button>
+          <button class="btn" id="btn-rotate">↻ Turn</button>
+        </div>
+        <div class="ctrl-row">
+          <label class="slider-box">
+            Size
+            <input type="range" id="scale-slider" min="0.5" max="2.4" step="0.05" value="1.15" />
+          </label>
+          <label class="slider-box">
+            Sky
+            <input type="range" id="sky-slider" min="0.65" max="1.6" step="0.05" value="0.96" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+    import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { MindARThree } from "mindar-image-three";
+
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 820;
+
+    const SCENE_MODELS = [
+      { id: "ginger",    file: "./glbs/ginger.glb",    role: "ground", targetHeight: 0.21, pos: [0.08, 0, 0.34],   rotY: -0.15, shadowR: 0.13 },
+      { id: "snowman",   file: "./glbs/snowman.glb",   role: "ground", targetHeight: 0.34, pos: [-0.28, 0, 0.28],  rotY: 0.35,  shadowR: 0.18 },
+      { id: "cart",      file: "./glbs/cart.glb",      role: "sky",    targetHeight: 0.25, orbitRadius: 0.56, orbitSpeed: 0.52, bobAmp: 0.045 },
+      { id: "tree",      file: "./glbs/tree.glb",      role: "ground", targetHeight: 0.74, pos: [0.0, 0, -0.06],   rotY: 0.0,   shadowR: 0.34 },
+      { id: "bethlehem", file: "./glbs/bethlehem.glb", role: "ground", targetHeight: 0.42, pos: [-0.46, 0, -0.12], rotY: 0.42,  shadowR: 0.30 },
+      { id: "santa",     file: "./glbs/santa.glb",     role: "ground", targetHeight: 0.38, pos: [0.34, 0, 0.18],   rotY: -0.45, shadowR: 0.20 }
+    ];
+
+    const arContainer = document.getElementById("ar-container");
+    const previewContainer = document.getElementById("preview-container");
+    const launchCard = document.getElementById("launch-card");
+    const scannerFrame = document.getElementById("scanner-frame");
+    const errorToast = document.getElementById("error-toast");
+    const modeLabel = document.getElementById("mode-label");
+    const statusPill = document.getElementById("status-pill");
+    const statusDot = document.getElementById("status-dot");
+    const statusText = document.getElementById("status-text");
+    const controlsPanel = document.getElementById("controls-panel");
+
+    const btnStartQR = document.getElementById("btn-start-qr-ar");
+    const btnStart3D = document.getElementById("btn-start-3d");
+    const btnStop = document.getElementById("btn-stop");
+    const btnPlay = document.getElementById("btn-play");
+    const btnRotate = document.getElementById("btn-rotate");
+    const scaleSlider = document.getElementById("scale-slider");
+    const skySlider = document.getElementById("sky-slider");
+
+    function showError(html) { errorToast.innerHTML = html; errorToast.classList.add("visible"); }
+    function hideError() { errorToast.classList.remove("visible"); }
+
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+    const draco = new DRACOLoader();
+    draco.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
+    loader.setDRACOLoader(draco);
+
+    function makeContactShadowMat() {
+      const c = document.createElement("canvas");
+      c.width = 64; c.height = 64;
+      const g = c.getContext("2d");
+      const grad = g.createRadialGradient(32, 32, 4, 32, 32, 31);
+      grad.addColorStop(0, "rgba(0,0,0,0.42)");
+      grad.addColorStop(0.55, "rgba(0,0,0,0.16)");
+      grad.addColorStop(1, "rgba(0,0,0,0.0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+      return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+    }
+
+    const contactShadowMat = makeContactShadowMat();
+    const villageRoot = new THREE.Group();
+    const sleighPivot = new THREE.Group();
+    villageRoot.add(sleighPivot);
+
+    const snowCount = isMobile ? 65 : 130;
+    const snowPositions = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(Math.random()) * 0.85;
+      snowPositions[i * 3] = Math.cos(a) * r;
+      snowPositions[i * 3 + 1] = Math.random() * 1.45;
+      snowPositions[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
+    const snowPoints = new THREE.Points(
+      snowGeo,
+      new THREE.PointsMaterial({ color: 0xffffff, size: 0.017, transparent: true, opacity: 0.82 })
+    );
+    villageRoot.add(snowPoints);
+
+    const mixers = [];
+    const sleighConfig = SCENE_MODELS.find((m) => m.role === "sky");
+    let sleighLoaded = false;
+    let modelsStartedLoading = false;
+    let loadedCount = 0;
+    let failedCount = 0;
+
+    function updateLoadStatus() {
+      const total = SCENE_MODELS.length;
+      statusPill.style.display = "inline-flex";
+      if (loadedCount + failedCount >= total) {
+        statusDot.classList.add("ready");
+        statusText.textContent = failedCount > 0 ? `Ready (${loadedCount}/${total})` : `All ${total} models ready!`;
+        setTimeout(() => { statusPill.style.opacity = "0"; }, 2200);
+      } else {
+        statusText.textContent = `Loading models (${loadedCount}/${total})...`;
+      }
+    }
+
+    async function ensureModelsLoaded() {
+      if (modelsStartedLoading) return;
+      modelsStartedLoading = true;
+      updateLoadStatus();
+
+      for (const cfg of SCENE_MODELS) {
+        try {
+          const gltf = await loader.loadAsync(cfg.file);
+          const root = gltf.scene;
+          const box = new THREE.Box3().setFromObject(root);
+          const size = box.getSize(new THREE.Vector3());
+          const center = box.getCenter(new THREE.Vector3());
+          const scale = cfg.targetHeight / Math.max(size.y, 0.001);
+
+          const wrapper = new THREE.Group();
+          root.scale.setScalar(scale);
+          root.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+          wrapper.add(root);
+
+          if (cfg.role === "ground" && cfg.shadowR) {
+            const disc = new THREE.Mesh(new THREE.PlaneGeometry(cfg.shadowR * 2, cfg.shadowR * 2), contactShadowMat);
+            disc.rotation.x = -Math.PI / 2;
+            disc.position.y = 0.003;
+            wrapper.add(disc);
+          }
+
+          if (gltf.animations && gltf.animations.length > 0) {
+            const mixer = new THREE.AnimationMixer(root);
+            gltf.animations.forEach((clip) => mixer.clipAction(clip).play());
+            mixers.push(mixer);
+          }
+
+          if (cfg.role === "sky") {
+            sleighPivot.add(wrapper);
+            sleighLoaded = true;
+          } else {
+            wrapper.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+            wrapper.rotation.y = cfg.rotY || 0;
+            villageRoot.add(wrapper);
+          }
+          loadedCount++;
+        } catch (err) {
+          console.error("Failed loading", cfg.file, err);
+          failedCount++;
+        }
+        updateLoadStatus();
+      }
+    }
+
+    function addStudioLights(targetScene) {
+      targetScene.add(new THREE.HemisphereLight(0xf2f7ff, 0x3b2f2f, 1.4));
+      const key = new THREE.DirectionalLight(0xfff7e8, 1.85);
+      key.position.set(2.2, 4.0, 2.5);
+      targetScene.add(key);
+      const fill = new THREE.DirectionalLight(0xbcd8ff, 0.7);
+      fill.position.set(-2.0, 1.8, -2.0);
+      targetScene.add(fill);
+    }
+
+    let isPlaying = true;
+    let flightAngle = 0;
+    let skyHeight = parseFloat(skySlider.value);
+
+    function stepAnimations(dt) {
+      if (!isPlaying) return;
+      for (const m of mixers) m.update(dt);
+
+      if (sleighLoaded && sleighConfig) {
+        flightAngle += dt * sleighConfig.orbitSpeed;
+        const R = sleighConfig.orbitRadius;
+        sleighPivot.position.set(
+          Math.cos(flightAngle) * R,
+          skyHeight + Math.sin(flightAngle * 2.0) * sleighConfig.bobAmp,
+          Math.sin(flightAngle) * R
+        );
+        sleighPivot.rotation.y = Math.atan2(-Math.sin(flightAngle), Math.cos(flightAngle));
+        sleighPivot.rotation.z = 0.14;
+        sleighPivot.rotation.x = -Math.cos(flightAngle * 2.0) * 0.08;
+      }
+
+      const pos = snowGeo.attributes.position;
+      for (let i = 0; i < snowCount; i++) {
+        let py = pos.getY(i) - dt * 0.18;
+        if (py < 0.02) py = 1.45;
+        pos.setY(i, py);
+      }
+      pos.needsUpdate = true;
+    }
+
+    let mindarThree = null;
+
+    async function startQRDeskAR() {
+      hideError();
+      if (window.location.protocol === "file:") {
+        showError("Camera AR requires HTTPS (Vercel / GitHub Pages) or localhost.");
+        return;
+      }
+
+      try {
+        const res = await fetch("./targets.mind", { method: "HEAD" });
+        if (!res.ok) throw new Error("Missing targets.mind");
+      } catch {
+        showError(
+          '<strong>Missing <code>targets.mind</code>!</strong> Compile your QR image into <code>targets.mind</code> using ' +
+          '<a href="https://hiukim.github.io/mind-ar-js-doc/tools/compile" target="_blank" rel="noopener">MindAR Target Compiler</a>, ' +
+          'put <code>targets.mind</code> next to <code>qr-ar.html</code>, and push.'
+        );
+        return;
+      }
+
+      launchCard.classList.add("hidden");
+      btnStop.style.display = "inline-flex";
+      controlsPanel.style.display = "flex";
+      scannerFrame.classList.add("visible");
+      modeLabel.textContent = "Point camera at the QR code on your desk";
+
+      ensureModelsLoaded();
+
+      try {
+        mindarThree = new MindARThree({
+          container: arContainer,
+          imageTargetSrc: "./targets.mind",
+          uiScanning: "no",
+          uiLoading: "no",
+          filterMinCF: 0.0005,
+          filterBeta: 0.002
+        });
+
+        const { renderer, scene, camera } = mindarThree;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 1.75));
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+
+        addStudioLights(scene);
+
+        const anchor = mindarThree.addAnchor(0);
+        const deskHolder = new THREE.Group();
+        deskHolder.rotation.x = Math.PI / 2;
+        deskHolder.scale.setScalar(parseFloat(scaleSlider.value));
+        deskHolder.add(villageRoot);
+        anchor.group.add(deskHolder);
+
+        anchor.onTargetFound = () => {
+          scannerFrame.classList.remove("visible");
+          modeLabel.textContent = "✨ QR Tracked — Move around desk to view!";
+        };
+
+        anchor.onTargetLost = () => {
+          scannerFrame.classList.add("visible");
+          modeLabel.textContent = "Point back at the QR code on your desk";
+        };
+
+        scaleSlider.oninput = () => deskHolder.scale.setScalar(parseFloat(scaleSlider.value));
+        btnRotate.onclick = () => { villageRoot.rotation.y += Math.PI / 4; };
+
+        await mindarThree.start();
+
+        const clock = new THREE.Clock();
+        renderer.setAnimationLoop(() => {
+          stepAnimations(Math.min(clock.getDelta(), 0.05));
+          renderer.render(scene, camera);
+        });
+      } catch (err) {
+        console.error(err);
+        showError("Could not start AR camera: " + (err.message || err));
+        stopActiveMode();
+      }
+    }
+
+    let previewRenderer = null;
+    let previewControls = null;
+
+    function start3DPreview() {
+      hideError();
+      launchCard.classList.add("hidden");
+      scannerFrame.classList.remove("visible");
+      previewContainer.classList.add("active");
+      btnStop.style.display = "inline-flex";
+      controlsPanel.style.display = "flex";
+      modeLabel.textContent = "3D Preview — Drag to Orbit, Scroll to Zoom";
+
+      ensureModelsLoaded();
+
+      previewRenderer = new THREE.WebGLRenderer({ antialias: !isMobile, alpha: true, powerPreference: "high-performance" });
+      previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.25 : 1.75));
+      previewRenderer.setSize(window.innerWidth, window.innerHeight);
+      previewRenderer.outputColorSpace = THREE.SRGBColorSpace;
+      previewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+      previewRenderer.toneMappingExposure = 1.08;
+      previewContainer.innerHTML = "";
+      previewContainer.appendChild(previewRenderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.02, 30);
+      camera.position.set(0, 0.95, 1.85);
+
+      previewControls = new OrbitControls(camera, previewRenderer.domElement);
+      previewControls.enableDamping = true;
+      previewControls.target.set(0, 0.36, 0);
+      previewControls.maxPolarAngle = Math.PI * 0.49;
+
+      addStudioLights(scene);
+
+      const deskRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.68, 0.72, 48),
+        new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+      );
+      deskRing.rotation.x = -Math.PI / 2;
+      scene.add(deskRing);
+
+      villageRoot.rotation.set(0, 0, 0);
+      villageRoot.scale.setScalar(parseFloat(scaleSlider.value));
+      scene.add(villageRoot);
+
+      scaleSlider.oninput = () => villageRoot.scale.setScalar(parseFloat(scaleSlider.value));
+      btnRotate.onclick = () => { villageRoot.rotation.y += Math.PI / 4; };
+
+      window.addEventListener("resize", () => {
+        if (!previewRenderer) return;
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        previewRenderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      previewRenderer.setAnimationLoop(() => {
+        stepAnimations(Math.min(clock.getDelta(), 0.05));
+        previewControls.update();
+        previewRenderer.render(scene, camera);
+      });
+    }
+
+    function stopActiveMode() {
+      if (mindarThree) {
+        try {
+          mindarThree.stop();
+          mindarThree.renderer.setAnimationLoop(null);
+        } catch {}
+        arContainer.innerHTML = "";
+        mindarThree = null;
+      }
+      if (previewRenderer) {
+        previewRenderer.setAnimationLoop(null);
+        previewRenderer.dispose();
+        previewRenderer = null;
+        previewContainer.innerHTML = "";
+        previewContainer.classList.remove("active");
+      }
+      villageRoot.scale.setScalar(1);
+      villageRoot.rotation.set(0, 0, 0);
+      scannerFrame.classList.remove("visible");
+      controlsPanel.style.display = "none";
+      btnStop.style.display = "none";
+      launchCard.classList.remove("hidden");
+      modeLabel.textContent = "Point camera at QR on desk to spawn 3D village";
+    }
+
+    btnStartQR.addEventListener("click", startQRDeskAR);
+    btnStart3D.addEventListener("click", start3DPreview);
+    btnStop.addEventListener("click", stopActiveMode);
+
+    btnPlay.addEventListener("click", () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? "⏸ Pause" : "▶ Play";
+    });
+
+    skySlider.addEventListener("input", () => {
+      skyHeight = parseFloat(skySlider.value);
+    });
+  </script>
+</body>
+</html>
