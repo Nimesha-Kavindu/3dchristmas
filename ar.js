@@ -14,6 +14,7 @@ const modeBadgeEl = document.getElementById("mode-badge");
 const arHintEl = document.getElementById("ar-hint");
 
 const btnWebXR = document.getElementById("btn-webxr");
+const btnNativeAR = document.getElementById("btn-native-ar");
 const btnCameraAR = document.getElementById("btn-camera-ar");
 const btnPreview3D = document.getElementById("btn-preview-3d");
 const btnFlipCam = document.getElementById("btn-flip-cam");
@@ -324,6 +325,9 @@ async function enterCameraAR() {
 
     scene.background = null;
     controls.enabled = false;
+    // Match typical mobile rear-camera vertical FOV (~54 deg) to minimize rotational slide
+    camera.fov = 54;
+    camera.updateProjectionMatrix();
     // Place camera at eye level (0, 1.15, 0) and Snowman 2.6m ahead at (0, 0, -2.6)
     camera.position.set(0, 1.15, 0);
     camera.rotation.set(0, 0, 0);
@@ -556,6 +560,24 @@ function exitToLauncher() {
 // UI EVENT LISTENERS
 // =============================================================================
 btnWebXR.addEventListener("click", enterWebXR);
+btnNativeAR.addEventListener("click", () => {
+  const glbFile = currentSelection === "santa" ? "santa.glb" : "snowman.glb";
+  const modelUrl = new URL(`./glbs/${glbFile}`, window.location.href).href;
+  const title = currentSelection === "santa" ? "3D Santa Claus" : "Waving Snowman";
+  const isAndroid = /Android/i.test(navigator.userAgent);
+
+  if (isAndroid) {
+    const intentUrl =
+      `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(modelUrl)}` +
+      `&mode=ar_preferred&title=${encodeURIComponent(title)}` +
+      `#Intent;scheme=https;package=com.google.android.googlequicksearchbox;` +
+      `action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(window.location.href)};end;`;
+    window.location.href = intentUrl;
+  } else {
+    statusNoteEl.textContent =
+      "Native Scene Viewer is for Android. On iOS/Desktop, use Open Camera AR!";
+  }
+});
 btnCameraAR.addEventListener("click", enterCameraAR);
 btnPreview3D.addEventListener("click", enterPreview3D);
 btnExit.addEventListener("click", exitToLauncher);
