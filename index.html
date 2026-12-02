@@ -201,8 +201,42 @@
       }
     });
 
-    btnAR.addEventListener("click", () => {
-      if (mv.canActivateAR) mv.activateAR();
+    function diag() {
+      return " [secure=" + window.isSecureContext + ", canAR=" + mv.canActivateAR +
+        ", " + (/Android/i.test(navigator.userAgent) ? "Android" : /iPhone|iPad/i.test(navigator.userAgent) ? "iOS" : "Desktop") + "]";
+    }
+
+    btnAR.addEventListener("click", async () => {
+      toast.classList.remove("show");
+      const ua = navigator.userAgent;
+      const isAndroid = /Android/i.test(ua);
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+      if (!isAndroid && !isIOS) {
+        showToast("AR only works on a phone. Open this link on your Android (Chrome) or iPhone (Safari)." + diag());
+        return;
+      }
+      if (/FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(ua)) {
+        showToast("You are in an in-app browser. Open this link in Chrome (Android) or Safari (iPhone)." + diag());
+        return;
+      }
+
+      if (mv.canActivateAR) {
+        try { await mv.activateAR(); } catch (e) { showToast("AR failed to start: " + (e.message || e) + diag()); }
+        return;
+      }
+
+      // Direct Android fallback: launch Google Scene Viewer (ARCore) ourselves
+      if (isAndroid) {
+        const file = new URL("./village.glb", location.href).href;
+        const intent = "intent://arvr.google.com/scene-viewer/1.0?file=" + encodeURIComponent(file) +
+          "&mode=ar_only&resizable=true&title=" + encodeURIComponent("Christmas Wonderland") +
+          "#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;" +
+          "S.browser_fallback_url=" + encodeURIComponent("https://play.google.com/store/apps/details?id=com.google.ar.core") + ";end;";
+        window.location.href = intent;
+        return;
+      }
+      showToast("AR is not available in this browser. Use Safari on iPhone." + diag());
     });
 
     const btnPlay = document.getElementById("btn-play");
