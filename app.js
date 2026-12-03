@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ARButton } from "three/addons/webxr/ARButton.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -6,7 +7,6 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 // ============================================================================
 // 1. MODEL CATALOG (Relative paths for GitHub Pages subdirectories)
-//    Tries ./models/... or ./glbs/... automatically so either folder works!
 // ============================================================================
 const MODELS = [
   {
@@ -73,6 +73,7 @@ const MODELS = [
 const canvasContainer = document.getElementById("canvas-container");
 const uiOverlay = document.getElementById("ui-overlay");
 const iosArBridge = document.getElementById("ios-ar-bridge");
+const arCtaRow = document.querySelector(".ar-cta-row");
 
 const titleEl = document.getElementById("active-model-title");
 const subEl = document.getElementById("active-model-sub");
@@ -101,6 +102,16 @@ const btnRotLeft = document.getElementById("btn-rot-left");
 const btnRotRight = document.getElementById("btn-rot-right");
 const modelSwitcher = document.getElementById("model-switcher");
 
+// Official W3C dom-overlay event: stops button taps from firing WebXR floor select!
+[
+  document.querySelector(".top-bar"),
+  document.querySelector(".bottom-dock")
+].forEach((region) => {
+  if (region) {
+    region.addEventListener("beforexrselect", (ev) => ev.preventDefault());
+  }
+});
+
 let toastTimer = null;
 function showToast(msg, durationMs = 5000) {
   toastBanner.textContent = msg;
@@ -112,83 +123,81 @@ function showToast(msg, durationMs = 5000) {
 }
 
 // ============================================================================
-// 3. THREE.JS SCENE, RENDERER & MOBILE-FIRST LIGHTING
+// 3. THREE.JS SCENE, RENDERER & ZERO-OVERHEAD LIGHTING (LIKE THREE.JS EXAMPLE)
 // ============================================================================
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  alpha: true,
-  powerPreference: "high-performance"
-});
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(
+  70,
+  window.innerWidth / window.innerHeight,
+  0.01,
+  20
+);
+camera.position.set(0.0, 0.55, 1.25);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMappingExposure = 1.05;
 renderer.xr.enabled = true;
 canvasContainer.appendChild(renderer.domElement);
-
-const scene = new THREE.Scene();
-
-const camera = new THREE.PerspectiveCamera(
-  48,
-  window.innerWidth / window.innerHeight,
-  0.01,
-  50
-);
-camera.position.set(0.0, 0.58, 1.45);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.target.set(0, 0.26, 0);
-controls.minDistance = 0.35;
+controls.minDistance = 0.3;
 controls.maxDistance = 4.5;
 controls.maxPolarAngle = Math.PI * 0.49;
 
-// Lightweight festive lighting: HemisphereLight + single 1024x1024 shadow DirectionalLight
-const hemiLight = new THREE.HemisphereLight(0xf0f6ff, 0x3d2e28, 1.35);
+// Fast, zero-shadow-pass lighting (keeps 60 FPS in AR so ARCore hit-test is instant!)
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0xbbbbff, 2.2);
+hemiLight.position.set(0.5, 1, 0.25);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xfff6e5, 1.9);
-dirLight.position.set(1.8, 3.4, 2.0);
-dirLight.castShadow = true;
-dirLight.shadow.mapSize.set(1024, 1024);
-dirLight.shadow.camera.near = 0.2;
-dirLight.shadow.camera.far = 9.0;
-const shadowBounds = 1.1;
-dirLight.shadow.camera.left = -shadowBounds;
-dirLight.shadow.camera.right = shadowBounds;
-dirLight.shadow.camera.top = shadowBounds;
-dirLight.shadow.camera.bottom = -shadowBounds;
-dirLight.shadow.bias = -0.0005;
+const dirLight = new THREE.DirectionalLight(0xfff6e5, 1.3);
+dirLight.position.set(1.5, 3.0, 1.8);
 scene.add(dirLight);
-scene.add(dirLight.target);
 
-// Stage Anchor (moves to real floor/table in AR, sits at origin in 3D preview)
+// Stage Anchor (placed via reticle.matrix.decompose on tap)
 const stageAnchor = new THREE.Group();
 scene.add(stageAnchor);
 
-// User Transform Group (handles scale +/-, pinch & rotation cleanly)
 const userTransformGroup = new THREE.Group();
 stageAnchor.add(userTransformGroup);
 
-// Active Model Holder (never spawns duplicates!)
 const modelSlot = new THREE.Group();
 userTransformGroup.add(modelSlot);
 
-// Transparent Shadow-Catcher Plane underneath placed model (y = 0)
-const shadowCatcher = new THREE.Mesh(
-  new THREE.CircleGeometry(0.85, 40),
-  new THREE.ShadowMaterial({ opacity: 0.34 })
-);
-shadowCatcher.rotation.x = -Math.PI / 2;
-shadowCatcher.position.y = 0.001;
-shadowCatcher.receiveShadow = true;
-userTransformGroup.add(shadowCatcher);
+// Ultra-lightweight baked radial contact shadow plane (0ms GPU cost vs heavy shadowMap)
+function createSoftShadowTexture() {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+  grad.addColorStop(0.0, "rgba(0, 0, 0, 0.42)");
+  grad.addColorStop(0.55, "rgba(0, 0, 0, 0.16)");
+  grad.addColorStop(1.0, "rgba(0, 0, 0, 0.0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
 
-// Subtle frosty studio ring (shown in 3D preview only, hidden in AR)
+const contactShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.85, 0.85),
+  new THREE.MeshBasicMaterial({
+    map: createSoftShadowTexture(),
+    transparent: true,
+    depthWrite: false
+  })
+);
+contactShadow.rotation.x = -Math.PI / 2;
+contactShadow.position.y = 0.002;
+userTransformGroup.add(contactShadow);
+
 const studioRing = new THREE.Mesh(
   new THREE.RingGeometry(0.42, 0.445, 56),
   new THREE.MeshBasicMaterial({
@@ -199,38 +208,158 @@ const studioRing = new THREE.Mesh(
   })
 );
 studioRing.rotation.x = -Math.PI / 2;
-studioRing.position.y = 0.002;
+studioRing.position.y = 0.003;
 userTransformGroup.add(studioRing);
 
 // ============================================================================
-// 4. LIGHTWEIGHT ANIMATED 3D RETICLE (FLOOR & TABLE HIT-TEST RING)
+// 4. OFFICIAL THREE.JS HIT-TEST RETICLE & CONTROLLERS (EXACT MATRIX LOCK)
 // ============================================================================
-const reticle = new THREE.Group();
+const reticle = new THREE.Mesh(
+  new THREE.RingGeometry(0.15, 0.2, 32).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+);
+reticle.matrixAutoUpdate = false;
 reticle.visible = false;
-
-const reticleOuter = new THREE.Mesh(
-  new THREE.RingGeometry(0.095, 0.12, 40).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide })
-);
-const reticleInner = new THREE.Mesh(
-  new THREE.CircleGeometry(0.022, 24).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide })
-);
-// 4 subtle cardinal ticks around the ring
-const reticleTicks = new THREE.Group();
-for (let i = 0; i < 4; i++) {
-  const start = (i * Math.PI) / 2 - 0.18;
-  const tick = new THREE.Mesh(
-    new THREE.RingGeometry(0.132, 0.142, 10, 1, start, 0.36).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
-  );
-  reticleTicks.add(tick);
-}
-reticle.add(reticleOuter, reticleInner, reticleTicks);
 scene.add(reticle);
 
+let hitTestSource = null;
+let hitTestSourceRequested = false;
+let isInAr = false;
+let isModelPlacedInAr = false;
+const _camWorldPos = new THREE.Vector3();
+
+function setArStatus(state) {
+  if (state === "hidden") {
+    arStatusPill.classList.add("hidden");
+    return;
+  }
+  arStatusPill.classList.remove("hidden");
+  if (state === "scanning") {
+    arStatusDot.classList.remove("ready");
+    arStatusText.textContent = "Move phone slowly to detect a surface...";
+  } else if (state === "ready") {
+    arStatusDot.classList.add("ready");
+    arStatusText.textContent = "Tap screen to place";
+  }
+}
+
+function onSelect() {
+  if (!isInAr || !reticle.visible) return;
+
+  // Official Three.js webxr_ar_hittest placement: direct matrix decompose!
+  reticle.matrix.decompose(stageAnchor.position, stageAnchor.quaternion, stageAnchor.scale);
+
+  // Face the placed model toward the user
+  const xrCam = renderer.xr.getCamera();
+  xrCam.getWorldPosition(_camWorldPos);
+  userTransformGroup.rotation.y = Math.atan2(
+    _camWorldPos.x - stageAnchor.position.x,
+    _camWorldPos.z - stageAnchor.position.z
+  );
+
+  stageAnchor.visible = true;
+  isModelPlacedInAr = true;
+  popInProgress = 0.0;
+  reticle.visible = false;
+
+  setArStatus("hidden");
+  btnReposition.classList.remove("hidden");
+}
+
+const controller1 = renderer.xr.getController(0);
+controller1.addEventListener("select", onSelect);
+scene.add(controller1);
+
+const controller2 = renderer.xr.getController(1);
+controller2.addEventListener("select", onSelect);
+scene.add(controller2);
+
 // ============================================================================
-// 5. GLTF + DRACO + MESHOPT LOADER WITH IN-MEMORY MODEL CACHING
+// 5. OFFICIAL ARBUTTON + CROSS-PLATFORM FALLBACK (ANDROID / iOS / DESKTOP)
+// ============================================================================
+btnEnterAr.classList.add("hidden"); // Replaced by official ARButton on WebXR devices
+btnExitAr.classList.add("hidden");  // ARButton handles START AR / STOP AR natively
+
+async function setupArEntry() {
+  const ua = navigator.userAgent || "";
+  const isIOS =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  let webxrSupported = false;
+  if (navigator.xr && typeof navigator.xr.isSessionSupported === "function") {
+    try {
+      webxrSupported = await navigator.xr.isSessionSupported("immersive-ar");
+    } catch {
+      webxrSupported = false;
+    }
+  }
+
+  if (webxrSupported) {
+    // Official Three.js ARButton with hit-test + dom-overlay
+    const arBtn = ARButton.createButton(renderer, {
+      requiredFeatures: ["hit-test"],
+      optionalFeatures: ["dom-overlay"],
+      domOverlay: { root: uiOverlay }
+    });
+    arCtaRow.prepend(arBtn);
+  } else if (isIOS) {
+    btnIosAr.classList.remove("hidden");
+    btnIosAr.addEventListener("click", () => {
+      if (iosArBridge && typeof iosArBridge.activateAR === "function") {
+        iosArBridge.activateAR();
+      } else {
+        showToast("Open this page in Safari on iPhone/iPad to view in AR.");
+      }
+    });
+  }
+}
+
+renderer.xr.addEventListener("sessionstart", () => {
+  isInAr = true;
+  isModelPlacedInAr = false;
+  document.body.classList.add("xr-active");
+
+  controls.enabled = false;
+  studioRing.visible = false;
+  stageAnchor.visible = false;
+  reticle.visible = false;
+  btnReposition.classList.add("hidden");
+  setArStatus("scanning");
+});
+
+renderer.xr.addEventListener("sessionend", () => {
+  isInAr = false;
+  isModelPlacedInAr = false;
+  hitTestSourceRequested = false;
+  hitTestSource = null;
+  reticle.visible = false;
+
+  document.body.classList.remove("xr-active");
+  setArStatus("hidden");
+  btnReposition.classList.add("hidden");
+
+  // Restore 3D studio preview cleanly
+  stageAnchor.position.set(0, 0, 0);
+  stageAnchor.quaternion.identity();
+  stageAnchor.scale.set(1, 1, 1);
+  stageAnchor.visible = true;
+  studioRing.visible = true;
+  controls.enabled = true;
+});
+
+btnReposition.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (!isInAr) return;
+  isModelPlacedInAr = false;
+  stageAnchor.visible = false;
+  reticle.visible = false;
+  btnReposition.classList.add("hidden");
+  setArStatus("scanning");
+});
+
+// ============================================================================
+// 6. GLTF + DRACO + MESHOPT LOADER WITH IN-MEMORY CACHING
 // ============================================================================
 const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
@@ -240,9 +369,7 @@ const gltfLoader = new GLTFLoader();
 gltfLoader.setDRACOLoader(dracoLoader);
 gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
-// Cache: id -> { wrapper, mixer, hasAnimations, resolvedUrl }
 const modelCache = new Map();
-let currentModelId = null;
 let activeEntry = null;
 let loadRequestToken = 0;
 let isPlaying = true;
@@ -308,9 +435,6 @@ async function fetchAndPrepareModel(cfg) {
   const root = gltf.scene;
   root.traverse((node) => {
     if (node.isMesh) {
-      node.castShadow = true;
-      node.receiveShadow = true;
-      // Prevent animated/scaled AR meshes from being prematurely culled when walking close
       node.frustumCulled = false;
     }
   });
@@ -329,12 +453,11 @@ async function fetchAndPrepareModel(cfg) {
   root.scale.setScalar(normScale);
   root.position.set(
     -center.x * normScale,
-    -box.min.y * normScale, // Sits cleanly at y = 0!
+    -box.min.y * normScale,
     -center.z * normScale
   );
   wrapper.add(root);
 
-  // Setup AnimationMixer for all embedded animations
   let mixer = null;
   const hasAnimations = Boolean(gltf.animations && gltf.animations.length > 0);
   if (hasAnimations) {
@@ -351,10 +474,8 @@ async function fetchAndPrepareModel(cfg) {
 
 async function selectModel(modelId) {
   const cfg = MODELS.find((m) => m.id === modelId) || MODELS[0];
-  currentModelId = cfg.id;
   const token = ++loadRequestToken;
 
-  // Highlight active pill
   document.querySelectorAll(".model-pill").forEach((pill) => {
     const active = pill.dataset.id === cfg.id;
     pill.classList.toggle("active", active);
@@ -367,30 +488,25 @@ async function selectModel(modelId) {
 
   try {
     const entry = await fetchAndPrepareModel(cfg);
-    if (token !== loadRequestToken) return; // User switched again while loading
+    if (token !== loadRequestToken) return;
 
     setLoaderProgress(false);
 
-    // Swap cleanly inside modelSlot (zero duplicate instances)
     modelSlot.clear();
     modelSlot.add(entry.wrapper);
     activeEntry = entry;
 
-    // Sync Play/Pause UI
     btnPlayToggle.disabled = !entry.hasAnimations;
     btnPlayToggle.style.opacity = entry.hasAnimations ? "1" : "0.45";
     btnPlayToggle.textContent = !entry.hasAnimations ? "⏹" : isPlaying ? "⏸" : "▶";
 
-    // Sync iOS Quick Look fallback model path
     if (iosArBridge) {
       iosArBridge.setAttribute("src", entry.resolvedUrl);
     }
 
-    // Trigger subtle pop-in transition
     popInProgress = 0.0;
 
-    // Frame camera nicely in 3D preview mode
-    if (!xrSession) {
+    if (!isInAr) {
       controls.target.set(0, cfg.arHeight * 0.45, 0);
       controls.update();
     }
@@ -424,7 +540,7 @@ function buildModelPills() {
 }
 
 // ============================================================================
-// 6. SCALE, ROTATE & TWO-FINGER PINCH / TWIST GESTURES
+// 7. TRANSFORM CONTROLS & PASSIVE TWO-FINGER PINCH / TWIST
 // ============================================================================
 let userScale = 1.0;
 let popInProgress = 1.0;
@@ -468,270 +584,53 @@ btnResetView.addEventListener("click", (e) => {
   e.stopPropagation();
   applyUserScale(1.0);
   userTransformGroup.rotation.y = 0;
-  if (!xrSession) {
-    const h = activeEntry ? activeEntry.cfg.arHeight : 0.58;
-    camera.position.set(0.0, h, 1.45);
+  if (!isInAr) {
+    const h = activeEntry ? activeEntry.cfg.arHeight : 0.55;
+    camera.position.set(0.0, h, 1.25);
     controls.target.set(0, h * 0.45, 0);
     controls.update();
   }
 });
 
-// Two-finger pinch-to-scale & twist-to-rotate inside AR DOM Overlay
-const activePointers = new Map();
+// Passive two-finger touch listener (never blocks WebXR native select!)
 let prevPinchDist = 0;
 let prevTwistAngle = 0;
-let suppressNextXrSelect = false;
 
-function getTouchMetrics() {
-  const pts = Array.from(activePointers.values());
-  const dx = pts[1].x - pts[0].x;
-  const dy = pts[1].y - pts[0].y;
-  return { dist: Math.hypot(dx, dy), angle: Math.atan2(dy, dx) };
-}
-
-uiOverlay.addEventListener("pointerdown", (e) => {
-  // Prevent taps on UI buttons from triggering WebXR floor placement
-  if (e.target.closest("button, nav, .transform-bar, .brand-pill")) {
-    suppressNextXrSelect = true;
-    setTimeout(() => { suppressNextXrSelect = false; }, 120);
-    return;
+window.addEventListener("touchstart", (e) => {
+  if (e.touches.length === 2) {
+    const dx = e.touches[1].clientX - e.touches[0].clientX;
+    const dy = e.touches[1].clientY - e.touches[0].clientY;
+    prevPinchDist = Math.hypot(dx, dy);
+    prevTwistAngle = Math.atan2(dy, dx);
   }
-  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (activePointers.size === 2) {
-    suppressNextXrSelect = true;
-    const m = getTouchMetrics();
-    prevPinchDist = m.dist;
-    prevTwistAngle = m.angle;
-  }
-});
+}, { passive: true });
 
-uiOverlay.addEventListener("pointermove", (e) => {
-  if (!activePointers.has(e.pointerId)) return;
-  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (activePointers.size === 2 && xrSession && isModelPlacedInAr) {
-    const m = getTouchMetrics();
+window.addEventListener("touchmove", (e) => {
+  if (e.touches.length === 2 && isInAr && isModelPlacedInAr) {
+    const dx = e.touches[1].clientX - e.touches[0].clientX;
+    const dy = e.touches[1].clientY - e.touches[0].clientY;
+    const dist = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+
     if (prevPinchDist > 12) {
-      applyUserScale(userScale * (m.dist / prevPinchDist));
+      applyUserScale(userScale * (dist / prevPinchDist));
     }
-    let deltaAngle = m.angle - prevTwistAngle;
-    if (deltaAngle > Math.PI) deltaAngle -= Math.PI * 2;
-    if (deltaAngle < -Math.PI) deltaAngle += Math.PI * 2;
-    userTransformGroup.rotation.y -= deltaAngle * 1.3;
-    prevPinchDist = m.dist;
-    prevTwistAngle = m.angle;
-  }
-});
+    let dAngle = angle - prevTwistAngle;
+    if (dAngle > Math.PI) dAngle -= Math.PI * 2;
+    if (dAngle < -Math.PI) dAngle += Math.PI * 2;
+    userTransformGroup.rotation.y -= dAngle * 1.3;
 
-function clearPointer(e) {
-  activePointers.delete(e.pointerId);
-  if (activePointers.size < 2) {
-    prevPinchDist = 0;
-    setTimeout(() => { suppressNextXrSelect = false; }, 80);
+    prevPinchDist = dist;
+    prevTwistAngle = angle;
   }
-}
-uiOverlay.addEventListener("pointerup", clearPointer);
-uiOverlay.addEventListener("pointercancel", clearPointer);
+}, { passive: true });
 
-// Allow pointer events on empty overlay background ONLY during active WebXR session (for 2-finger pinch)
-function setOverlayTouchCapture(enabled) {
-  uiOverlay.style.pointerEvents = enabled ? "auto" : "none";
-}
+window.addEventListener("touchend", () => {
+  prevPinchDist = 0;
+}, { passive: true });
 
 // ============================================================================
-// 7. WEBXR FLOOR & TABLE HIT-TEST + CROSS-PLATFORM FALLBACK (iOS & DESKTOP)
-// ============================================================================
-let xrSession = null;
-let xrHitTestSource = null;
-let xrHitTestRequested = false;
-let xrLightProbe = null;
-let isModelPlacedInAr = false;
-
-const _hitMatrix = new THREE.Matrix4();
-const _hitPos = new THREE.Vector3();
-const _hitQuat = new THREE.Quaternion();
-const _hitScale = new THREE.Vector3();
-const _surfaceUp = new THREE.Vector3();
-const _camWorldPos = new THREE.Vector3();
-
-function setArStatus(state) {
-  if (state === "hidden") {
-    arStatusPill.classList.add("hidden");
-    return;
-  }
-  arStatusPill.classList.remove("hidden");
-  if (state === "scanning") {
-    arStatusDot.classList.remove("ready");
-    arStatusText.textContent = "Move phone slowly to detect a surface...";
-  } else if (state === "ready") {
-    arStatusDot.classList.add("ready");
-    arStatusText.textContent = "Tap screen to place";
-  }
-}
-
-function placeModelAtReticle() {
-  stageAnchor.position.copy(reticle.position);
-  stageAnchor.quaternion.copy(reticle.quaternion);
-
-  // Face the placed model toward the user along the horizontal plane
-  const xrCam = renderer.xr.getCamera();
-  xrCam.getWorldPosition(_camWorldPos);
-  const faceAngle = Math.atan2(
-    _camWorldPos.x - stageAnchor.position.x,
-    _camWorldPos.z - stageAnchor.position.z
-  );
-  userTransformGroup.rotation.y = faceAngle;
-
-  // Move directional shadow frustum with the placed AR stage
-  dirLight.position.set(
-    stageAnchor.position.x + 1.4,
-    stageAnchor.position.y + 3.0,
-    stageAnchor.position.z + 1.6
-  );
-  dirLight.target.position.copy(stageAnchor.position);
-
-  stageAnchor.visible = true;
-  isModelPlacedInAr = true;
-  popInProgress = 0.0;
-  reticle.visible = false;
-
-  setArStatus("hidden");
-  btnReposition.classList.remove("hidden");
-}
-
-// Single WebXR tap controller
-const xrController = renderer.xr.getController(0);
-xrController.addEventListener("select", () => {
-  if (!xrSession || suppressNextXrSelect || activePointers.size >= 2) return;
-  if (!isModelPlacedInAr && reticle.visible) {
-    placeModelAtReticle();
-  }
-});
-scene.add(xrController);
-
-async function startWebXrSession() {
-  if (xrSession) return;
-  toastBanner.classList.add("hidden");
-
-  try {
-    const session = await navigator.xr.requestSession("immersive-ar", {
-      requiredFeatures: ["hit-test"],
-      optionalFeatures: ["dom-overlay", "light-estimation"],
-      domOverlay: { root: uiOverlay }
-    });
-
-    xrSession = session;
-    renderer.xr.setReferenceSpaceType("local");
-    await renderer.xr.setSession(session);
-
-    document.body.classList.add("xr-active");
-    setOverlayTouchCapture(true);
-    controls.enabled = false;
-    studioRing.visible = false;
-
-    // Hide model until a real horizontal floor/table surface is tapped
-    isModelPlacedInAr = false;
-    stageAnchor.visible = false;
-    reticle.visible = false;
-    xrHitTestSource = null;
-    xrHitTestRequested = false;
-
-    btnEnterAr.classList.add("hidden");
-    btnExitAr.classList.remove("hidden");
-    btnReposition.classList.add("hidden");
-    setArStatus("scanning");
-
-    // Optional real-world light estimation
-    if (typeof session.requestLightProbe === "function") {
-      session.requestLightProbe().then((probe) => {
-        xrLightProbe = probe;
-      }).catch(() => {
-        xrLightProbe = null;
-      });
-    }
-
-    session.addEventListener("end", onWebXrSessionEnded);
-  } catch (err) {
-    console.error("Failed to start WebXR session:", err);
-    showToast(`Could not start AR: ${err.message || "Check camera permissions & HTTPS."}`);
-  }
-}
-
-function onWebXrSessionEnded() {
-  xrSession = null;
-  xrHitTestSource = null;
-  xrHitTestRequested = false;
-  xrLightProbe = null;
-  isModelPlacedInAr = false;
-  reticle.visible = false;
-
-  document.body.classList.remove("xr-active");
-  setOverlayTouchCapture(false);
-  setArStatus("hidden");
-
-  // Restore 3D studio preview cleanly
-  stageAnchor.position.set(0, 0, 0);
-  stageAnchor.quaternion.identity();
-  stageAnchor.visible = true;
-  studioRing.visible = true;
-  dirLight.position.set(1.8, 3.4, 2.0);
-  dirLight.target.position.set(0, 0, 0);
-  dirLight.intensity = 1.9;
-
-  controls.enabled = true;
-  btnExitAr.classList.add("hidden");
-  btnReposition.classList.add("hidden");
-  btnEnterAr.classList.remove("hidden");
-}
-
-btnEnterAr.addEventListener("click", startWebXrSession);
-
-btnExitAr.addEventListener("click", (e) => {
-  e.stopPropagation();
-  if (xrSession) xrSession.end();
-});
-
-btnReposition.addEventListener("click", (e) => {
-  e.stopPropagation();
-  if (!xrSession) return;
-  isModelPlacedInAr = false;
-  stageAnchor.visible = false;
-  reticle.visible = false;
-  btnReposition.classList.add("hidden");
-  setArStatus("scanning");
-});
-
-// Cross-platform capability detection (Android WebXR vs iOS Quick Look vs Desktop)
-async function detectArCapabilities() {
-  const ua = navigator.userAgent || "";
-  const isIOS =
-    /iPad|iPhone|iPod/.test(ua) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-
-  let webxrSupported = false;
-  if (navigator.xr && typeof navigator.xr.isSessionSupported === "function") {
-    try {
-      webxrSupported = await navigator.xr.isSessionSupported("immersive-ar");
-    } catch {
-      webxrSupported = false;
-    }
-  }
-
-  if (webxrSupported) {
-    btnEnterAr.classList.remove("hidden");
-  } else if (isIOS) {
-    btnIosAr.classList.remove("hidden");
-    btnIosAr.addEventListener("click", () => {
-      if (iosArBridge && typeof iosArBridge.activateAR === "function") {
-        iosArBridge.activateAR();
-      } else {
-        showToast("Open this page in Safari on iPhone/iPad to view in AR.");
-      }
-    });
-  }
-}
-
-// ============================================================================
-// 8. RENDER & HIT-TEST ANIMATION LOOP
+// 8. ANIMATION & OFFICIAL THREE.JS HIT-TEST LOOP
 // ============================================================================
 const clock = new THREE.Clock();
 
@@ -744,84 +643,47 @@ window.addEventListener("resize", () => {
 renderer.setAnimationLoop((timestamp, frame) => {
   const dt = Math.min(clock.getDelta(), 0.05);
 
-  // Smooth pop-in scale easing
   if (popInProgress < 1.0) {
-    popInProgress = Math.min(1.0, popInProgress + dt * 3.4);
+    popInProgress = Math.min(1.0, popInProgress + dt * 3.5);
     const easeOut = 1 - Math.pow(1 - popInProgress, 3);
     userTransformGroup.scale.setScalar(Math.max(0.01, userScale * easeOut));
   }
 
-  // Advance embedded .glb animations
   if (isPlaying && activeEntry && activeEntry.mixer) {
     activeEntry.mixer.update(dt);
   }
 
-  // Animate reticle subtly when scanning
-  if (reticle.visible) {
-    reticleTicks.rotation.y += dt * 0.85;
-    const pulse = 1.0 + Math.sin(timestamp * 0.006) * 0.05;
-    reticleOuter.scale.setScalar(pulse);
-  }
-
-  // WebXR Hit-Test & Light Estimation
-  if (frame && xrSession) {
+  // Exact official Three.js webxr_ar_hittest pipeline
+  if (frame) {
     const referenceSpace = renderer.xr.getReferenceSpace();
+    const session = renderer.xr.getSession();
 
-    // Request viewer hit-test source once per session
-    if (!xrHitTestRequested) {
-      xrSession.requestReferenceSpace("viewer").then((viewerSpace) => {
-        xrSession.requestHitTestSource({ space: viewerSpace }).then((source) => {
-          xrHitTestSource = source;
+    if (hitTestSourceRequested === false) {
+      session.requestReferenceSpace("viewer").then(function (viewerSpace) {
+        session.requestHitTestSource({ space: viewerSpace }).then(function (source) {
+          hitTestSource = source;
         });
       });
-      xrHitTestRequested = true;
+
+      session.addEventListener("end", function () {
+        hitTestSourceRequested = false;
+        hitTestSource = null;
+      });
+
+      hitTestSourceRequested = true;
     }
 
-    if (!isModelPlacedInAr && xrHitTestSource) {
-      const hitResults = frame.getHitTestResults(xrHitTestSource);
-      let foundHorizontal = false;
+    if (hitTestSource && !isModelPlacedInAr) {
+      const hitTestResults = frame.getHitTestResults(hitTestSource);
 
-      for (const hit of hitResults) {
-        const pose = hit.getPose(referenceSpace);
-        if (!pose) continue;
-
-        _hitMatrix.fromArray(pose.transform.matrix);
-        _hitMatrix.decompose(_hitPos, _hitQuat, _hitScale);
-
-        // Filter for horizontal surfaces (floors & tables: surface normal Y > 0.72)
-        _surfaceUp.set(0, 1, 0).applyQuaternion(_hitQuat);
-        if (_surfaceUp.y > 0.72) {
-          // Smoothly snap reticle to detected surface
-          if (!reticle.visible) {
-            reticle.position.copy(_hitPos);
-            reticle.quaternion.copy(_hitQuat);
-          } else {
-            reticle.position.lerp(_hitPos, 0.35);
-            reticle.quaternion.slerp(_hitQuat, 0.35);
-          }
-          reticle.visible = true;
-          foundHorizontal = true;
-          setArStatus("ready");
-          break;
-        }
-      }
-
-      if (!foundHorizontal) {
+      if (hitTestResults.length) {
+        const hit = hitTestResults[0];
+        reticle.visible = true;
+        reticle.matrix.fromArray(hit.getPose(referenceSpace).transform.matrix);
+        setArStatus("ready");
+      } else {
         reticle.visible = false;
         setArStatus("scanning");
-      }
-    }
-
-    // Apply soft WebXR light estimation if supported
-    if (xrLightProbe) {
-      const estimate = frame.getLightEstimate(xrLightProbe);
-      if (estimate && estimate.primaryLightIntensity) {
-        const lum = Math.max(
-          estimate.primaryLightIntensity.x,
-          estimate.primaryLightIntensity.y,
-          estimate.primaryLightIntensity.z
-        );
-        dirLight.intensity = THREE.MathUtils.clamp(lum * 1.1, 0.9, 2.8);
       }
     }
   } else if (controls.enabled) {
@@ -832,10 +694,10 @@ renderer.setAnimationLoop((timestamp, frame) => {
 });
 
 // ============================================================================
-// 9. INITIALIZE APP
+// 9. INITIALIZE
 // ============================================================================
 buildModelPills();
-detectArCapabilities();
+setupArEntry();
 
 const initialParam = new URLSearchParams(window.location.search).get("model");
 selectModel(initialParam || MODELS[0].id);
