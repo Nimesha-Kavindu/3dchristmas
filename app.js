@@ -10,6 +10,15 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 // ============================================================================
 const MODELS = [
   {
+    id: "lion",
+    name: "Lion",
+    subtitle: "Interactive 3D & WebAR",
+    emoji: "🦁",
+    paths: ["./glbs/lion.glb", "./models/lion.glb"],
+    arHeight: 0.60
+  }
+  /* Kept in ./glbs/ for later use — uncomment anytime to re-enable:
+  ,{
     id: "cart",
     name: "Santa's Sleigh",
     subtitle: "Animated sleigh, Santa & trotting reindeer",
@@ -65,6 +74,7 @@ const MODELS = [
     paths: ["./village.glb", "./models/village.glb", "./glbs/village.glb"],
     arHeight: 0.72
   }
+  */
 ];
 
 // ============================================================================
@@ -496,9 +506,9 @@ async function selectModel(modelId) {
     modelSlot.add(entry.wrapper);
     activeEntry = entry;
 
+    btnPlayToggle.classList.toggle("hidden", !entry.hasAnimations);
     btnPlayToggle.disabled = !entry.hasAnimations;
-    btnPlayToggle.style.opacity = entry.hasAnimations ? "1" : "0.45";
-    btnPlayToggle.textContent = !entry.hasAnimations ? "⏹" : isPlaying ? "⏸" : "▶";
+    btnPlayToggle.textContent = isPlaying ? "⏸" : "▶";
 
     if (iosArBridge) {
       iosArBridge.setAttribute("src", entry.resolvedUrl);
@@ -525,6 +535,11 @@ async function selectModel(modelId) {
 
 function buildModelPills() {
   modelSwitcher.innerHTML = "";
+  if (MODELS.length <= 1) {
+    modelSwitcher.classList.add("hidden");
+    return;
+  }
+  modelSwitcher.classList.remove("hidden");
   MODELS.forEach((m) => {
     const btn = document.createElement("button");
     btn.type = "button";
