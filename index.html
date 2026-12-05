@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>3D Lion WebAR — Floor &amp; Table Experience</title>
-  <link rel="stylesheet" href="./style.css" />
+  <title>3D Christmas Multiplayer WebAR</title>
+  <link rel="stylesheet" href="./styles/main.css" />
 
-  <!-- ES Module Import Map (No build step — GitHub Pages ready) -->
+  <!-- ES Module Import Map (No build step — GitHub Pages & Vercel ready) -->
   <script type="importmap">
   {
     "imports": {
@@ -25,7 +25,7 @@
 </head>
 <body>
   <!-- Three.js WebGL / WebXR Viewport -->
-  <div id="canvas-container" aria-label="3D Christmas Viewport"></div>
+  <div id="canvas-container" aria-label="3D Christmas Multiplayer Viewport"></div>
 
   <!-- Hidden <model-viewer> bridge for iOS Safari AR Quick Look fallback -->
   <model-viewer
@@ -40,6 +40,28 @@
     aria-hidden="true"
   ></model-viewer>
 
+  <!-- Multiplayer Login / Join Modal -->
+  <div id="join-modal" class="join-modal" role="dialog" aria-modal="true" aria-labelledby="join-title">
+    <form id="join-form" class="join-card glass">
+      <h2 id="join-title">🎄 Join 3D Christmas Arena</h2>
+      <p class="join-sub">
+        Enter a nickname to sign in and see all other players' characters in real time.
+      </p>
+      <input
+        id="player-name-input"
+        class="join-input"
+        type="text"
+        maxlength="18"
+        placeholder="Your nickname (e.g. Senidu)"
+        autocomplete="nickname"
+      />
+      <button id="btn-join-arena" class="cta-btn" type="submit" style="justify-content:center;">
+        🚀 Join Multiplayer Arena
+      </button>
+      <p id="join-status" class="join-sub" style="min-height:1.1em;"></p>
+    </form>
+  </div>
+
   <!-- UI Overlay (also bound as WebXR DOM Overlay so controls work inside AR!) -->
   <div id="ui-overlay">
     <!-- Top Bar -->
@@ -53,6 +75,7 @@
       </div>
 
       <div class="top-actions">
+        <span id="players-online-pill" class="online-pill glass" title="Connected Players">👥 1 Online</span>
         <button id="btn-play-toggle" class="icon-btn glass" type="button" title="Play / Pause Animation" aria-label="Pause animation">
           ⏸
         </button>
@@ -67,14 +90,12 @@
 
     <!-- Center Status Pill & Loading Progress -->
     <div class="center-hud">
-      <!-- AR Surface Detection Guidance Pill -->
       <div id="ar-status-pill" class="status-pill glass hidden" role="status" aria-live="polite">
         <span class="pulse-dot" id="ar-status-dot"></span>
         <span id="ar-status-text">Move phone slowly to detect a surface...</span>
       </div>
 
-      <!-- Loading Progress Card -->
-      <div id="loader-card" class="loader-card glass" role="status" aria-live="polite">
+      <div id="loader-card" class="loader-card glass hidden" role="status" aria-live="polite">
         <div class="loader-header">
           <span id="loader-label">Loading model...</span>
           <span id="loader-percent">0%</span>
@@ -84,32 +105,35 @@
         </div>
       </div>
 
-      <!-- Non-blocking Toast Banner -->
       <div id="toast-banner" class="toast-banner glass hidden" role="alert"></div>
     </div>
 
     <!-- Bottom Controls & Model Switcher -->
     <footer class="bottom-dock">
-      <!-- Primary AR Entry / Reposition Row -->
       <div class="ar-cta-row">
-        <!-- Shown on WebXR-capable Android devices -->
         <button id="btn-enter-ar" class="cta-btn btn-ar hidden" type="button">
           📷 Enter AR (Floor / Table)
         </button>
-
-        <!-- Shown on iOS Safari devices (Quick Look fallback) -->
         <button id="btn-ios-ar" class="cta-btn btn-ar hidden" type="button">
           📱 View in AR (iOS)
         </button>
-
-        <!-- Shown inside active WebXR session after placing -->
         <button id="btn-reposition" class="action-btn glass gold-border hidden" type="button">
           🔄 Reposition
         </button>
       </div>
 
-      <!-- Transform Toolbar (Scale +/- & Rotate — works in both 3D & AR DOM Overlay) -->
+      <!-- Move, Scale & Rotate Toolbar -->
       <div class="transform-bar glass">
+        <div class="tool-group">
+          <span class="tool-label">Move</span>
+          <button id="btn-move-left" class="mini-btn" type="button" aria-label="Move left">←</button>
+          <button id="btn-move-up" class="mini-btn" type="button" aria-label="Move forward">↑</button>
+          <button id="btn-move-down" class="mini-btn" type="button" aria-label="Move backward">↓</button>
+          <button id="btn-move-right" class="mini-btn" type="button" aria-label="Move right">→</button>
+        </div>
+
+        <div class="divider"></div>
+
         <div class="tool-group">
           <span class="tool-label">Scale</span>
           <button id="btn-scale-down" class="mini-btn" type="button" aria-label="Scale down">−</button>
@@ -127,10 +151,10 @@
       </div>
 
       <!-- Touch-Friendly Bottom Model Switcher Pills -->
-      <nav id="model-switcher" class="model-switcher glass" aria-label="Select Christmas 3D Model"></nav>
+      <nav id="model-switcher" class="model-switcher glass" aria-label="Select 3D Character"></nav>
     </footer>
   </div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./src/app.js"></script>
 </body>
 </html>

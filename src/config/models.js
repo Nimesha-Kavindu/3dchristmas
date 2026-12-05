@@ -1,0 +1,42 @@
+export const MODELS = [
+  {
+    id: "lion",
+    name: "Lion",
+    subtitle: "Interactive 3D & WebAR",
+    emoji: "🦁",
+    paths: ["./glbs/lion.glb", "./models/lion.glb"],
+    arHeight: 0.60,
+  },
+  {
+    id: "snowman",
+    name: "Snowman",
+    subtitle: "Cheerful waving snowman",
+    emoji: "⛄",
+    paths: ["./glbs/snowman.glb", "./models/snowman.glb"],
+    arHeight: 0.54,
+  },
+  {
+    id: "santa",
+    name: "Santa Claus",
+    subtitle: "Festive Santa with handbell",
+    emoji: "🎅",
+    paths: ["./glbs/santa.glb", "./models/santa.glb"],
+    arHeight: 0.62,
+  },
+  {
+    id: "ginger",
+    name: "Gingerbread",
+    subtitle: "Animated gingerbread cookie",
+    emoji: "🍪",
+    paths: ["./glbs/ginger.glb", "./models/ginger.glb"],
+    arHeight: 0.48,
+  },
+  {
+    id: "tree",
+    name: "Christmas Tree",
+    subtitle: "Decorated pine tree",
+    emoji: "🎄",
+    paths: ["./glbs/tree.glb", "./models/tree.glb"],
+    arHeight: 0.68,
+  },
+];

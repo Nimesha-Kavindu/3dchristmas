@@ -1,7 +1,7 @@
 :root {
   --bg-studio: radial-gradient(circle at 50% 22%, #1d2b4a 0%, #0b1222 68%, #050811 100%);
   --glass-bg: rgba(12, 18, 34, 0.72);
-  --glass-bg-strong: rgba(10, 15, 28, 0.86);
+  --glass-bg-strong: rgba(10, 15, 28, 0.88);
   --glass-border: rgba(255, 255, 255, 0.15);
   --gold: #fbbf24;
   --gold-soft: rgba(251, 191, 36, 0.45);
@@ -29,7 +29,6 @@ html, body {
   touch-action: none;
 }
 
-/* Make body transparent during active WebXR session so camera feed shows cleanly */
 body.xr-active {
   background: transparent !important;
 }
@@ -46,7 +45,6 @@ body.xr-active {
   height: 100%;
 }
 
-/* Shared Frosted Glassmorphism Surface */
 .glass {
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
@@ -126,6 +124,16 @@ body.xr-active {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.online-pill {
+  padding: 7px 11px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.35);
+  white-space: nowrap;
 }
 
 .icon-btn {
@@ -321,7 +329,6 @@ body.xr-active {
   transform: scale(0.96);
 }
 
-/* Override Three.js official ARButton inline positioning so it sits cleanly in our dock */
 #ARButton {
   position: static !important;
   bottom: auto !important;
@@ -348,20 +355,22 @@ body.xr-active #ARButton {
   font-size: 0.8rem !important;
 }
 
-/* Scale & Rotate Toolbar */
+/* Scale, Rotate & Move Toolbar */
 .transform-bar {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 10px;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: 20px;
 }
 
 .tool-group {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .tool-label {
@@ -373,13 +382,13 @@ body.xr-active #ARButton {
 
 .mini-btn {
   appearance: none;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.09);
   color: var(--text-main);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
@@ -465,6 +474,57 @@ body.xr-active #ARButton {
 .pill-emoji {
   font-size: 1.05rem;
   line-height: 1;
+}
+
+/* Multiplayer Join Modal */
+.join-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 8, 17, 0.78);
+  backdrop-filter: blur(12px);
+}
+
+.join-card {
+  width: min(390px, 100%);
+  border-radius: 22px;
+  padding: 24px 20px;
+  background: var(--glass-bg-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+
+.join-card h2 {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.join-sub {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.join-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  font-size: 0.95rem;
+  outline: none;
+  user-select: text;
+}
+
+.join-input:focus {
+  border-color: var(--gold);
 }
 
 @media (max-width: 480px) {

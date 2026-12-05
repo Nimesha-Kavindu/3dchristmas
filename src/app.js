@@ -4,86 +4,26 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+
+import { MODELS } from "./config/models.js";
+import { MultiplayerService } from "./multiplayer/multiplayer-service.js";
+import { clampPosition, diffRemotePlayers } from "./multiplayer/player-state.js";
 
 // ============================================================================
-// 1. MODEL CATALOG (Relative paths for GitHub Pages subdirectories)
-// ============================================================================
-const MODELS = [
-  {
-    id: "lion",
-    name: "Lion",
-    subtitle: "Interactive 3D & WebAR",
-    emoji: "🦁",
-    paths: ["./glbs/lion.glb", "./models/lion.glb"],
-    arHeight: 0.60
-  }
-  /* Kept in ./glbs/ for later use — uncomment anytime to re-enable:
-  ,{
-    id: "cart",
-    name: "Santa's Sleigh",
-    subtitle: "Animated sleigh, Santa & trotting reindeer",
-    emoji: "🛷",
-    paths: ["./glbs/cart.glb", "./models/cart.glb"],
-    arHeight: 0.55
-  },
-  {
-    id: "tree",
-    name: "Christmas Tree",
-    subtitle: "Decorated pine tree with moving toy train",
-    emoji: "🎄",
-    paths: ["./glbs/tree.glb", "./models/tree.glb"],
-    arHeight: 0.68
-  },
-  {
-    id: "santa",
-    name: "Santa Claus",
-    subtitle: "Festive Santa ringing his brass handbell",
-    emoji: "🎅",
-    paths: ["./glbs/santa.glb", "./models/santa.glb"],
-    arHeight: 0.62
-  },
-  {
-    id: "ginger",
-    name: "Gingerbread",
-    subtitle: "Animated gingerbread cookie with candy cane",
-    emoji: "🍪",
-    paths: ["./glbs/ginger.glb", "./models/ginger.glb"],
-    arHeight: 0.48
-  },
-  {
-    id: "snowman",
-    name: "Snowman",
-    subtitle: "Cheerful winter snowman",
-    emoji: "⛄",
-    paths: ["./glbs/snowman.glb", "./models/snowman.glb"],
-    arHeight: 0.54
-  },
-  {
-    id: "bethlehem",
-    name: "Bethlehem",
-    subtitle: "Bethlehem Nativity diorama",
-    emoji: "⭐",
-    paths: ["./glbs/bethlehem.glb", "./models/bethlehem.glb"],
-    arHeight: 0.50
-  },
-  {
-    id: "village",
-    name: "Full Village",
-    subtitle: "Complete Christmas scene with flying sleigh",
-    emoji: "🏔️",
-    paths: ["./village.glb", "./models/village.glb", "./glbs/village.glb"],
-    arHeight: 0.72
-  }
-  */
-];
-
-// ============================================================================
-// 2. DOM REFERENCES
+// 1. DOM REFERENCES
 // ============================================================================
 const canvasContainer = document.getElementById("canvas-container");
 const uiOverlay = document.getElementById("ui-overlay");
 const iosArBridge = document.getElementById("ios-ar-bridge");
 const arCtaRow = document.querySelector(".ar-cta-row");
+
+const joinModal = document.getElementById("join-modal");
+const joinForm = document.getElementById("join-form");
+const playerNameInput = document.getElementById("player-name-input");
+const btnJoinArena = document.getElementById("btn-join-arena");
+const joinStatusEl = document.getElementById("join-status");
+const playersOnlinePill = document.getElementById("players-online-pill");
 
 const titleEl = document.getElementById("active-model-title");
 const subEl = document.getElementById("active-model-sub");
@@ -105,6 +45,11 @@ const btnEnterAr = document.getElementById("btn-enter-ar");
 const btnIosAr = document.getElementById("btn-ios-ar");
 const btnReposition = document.getElementById("btn-reposition");
 
+const btnMoveLeft = document.getElementById("btn-move-left");
+const btnMoveUp = document.getElementById("btn-move-up");
+const btnMoveDown = document.getElementById("btn-move-down");
+const btnMoveRight = document.getElementById("btn-move-right");
+
 const btnScaleDown = document.getElementById("btn-scale-down");
 const btnScaleUp = document.getElementById("btn-scale-up");
 const scaleReadout = document.getElementById("scale-readout");
@@ -112,15 +57,14 @@ const btnRotLeft = document.getElementById("btn-rot-left");
 const btnRotRight = document.getElementById("btn-rot-right");
 const modelSwitcher = document.getElementById("model-switcher");
 
-// Official W3C dom-overlay event: stops button taps from firing WebXR floor select!
-[
-  document.querySelector(".top-bar"),
-  document.querySelector(".bottom-dock")
-].forEach((region) => {
-  if (region) {
-    region.addEventListener("beforexrselect", (ev) => ev.preventDefault());
+// Prevent UI taps from firing WebXR floor select
+[document.querySelector(".top-bar"), document.querySelector(".bottom-dock")].forEach(
+  (region) => {
+    if (region) {
+      region.addEventListener("beforexrselect", (ev) => ev.preventDefault());
+    }
   }
-});
+);
 
 let toastTimer = null;
 function showToast(msg, durationMs = 5000) {
@@ -133,7 +77,7 @@ function showToast(msg, durationMs = 5000) {
 }
 
 // ============================================================================
-// 3. THREE.JS SCENE, RENDERER & ZERO-OVERHEAD LIGHTING (LIKE THREE.JS EXAMPLE)
+// 2. THREE.JS SCENE, RENDERER & LIGHTING
 // ============================================================================
 const scene = new THREE.Scene();
 
@@ -143,7 +87,7 @@ const camera = new THREE.PerspectiveCamera(
   0.01,
   20
 );
-camera.position.set(0.0, 0.55, 1.25);
+camera.position.set(0.0, 0.75, 1.85);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -159,10 +103,9 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.target.set(0, 0.26, 0);
 controls.minDistance = 0.3;
-controls.maxDistance = 4.5;
+controls.maxDistance = 6.0;
 controls.maxPolarAngle = Math.PI * 0.49;
 
-// Fast, zero-shadow-pass lighting (keeps 60 FPS in AR so ARCore hit-test is instant!)
 const hemiLight = new THREE.HemisphereLight(0xffffff, 0xbbbbff, 2.2);
 hemiLight.position.set(0.5, 1, 0.25);
 scene.add(hemiLight);
@@ -171,17 +114,37 @@ const dirLight = new THREE.DirectionalLight(0xfff6e5, 1.3);
 dirLight.position.set(1.5, 3.0, 1.8);
 scene.add(dirLight);
 
-// Stage Anchor (placed via reticle.matrix.decompose on tap)
+// Shared Arena Stage (placed via reticle on tap in AR, or origin in 3D)
 const stageAnchor = new THREE.Group();
 scene.add(stageAnchor);
 
+const arenaRing = new THREE.Mesh(
+  new THREE.RingGeometry(2.95, 3.02, 72),
+  new THREE.MeshBasicMaterial({
+    color: 0xfbbf24,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+  })
+);
+arenaRing.rotation.x = -Math.PI / 2;
+arenaRing.position.y = 0.002;
+stageAnchor.add(arenaRing);
+
+// Local player root & transform group
+const localPlayerPosGroup = new THREE.Group();
+stageAnchor.add(localPlayerPosGroup);
+
 const userTransformGroup = new THREE.Group();
-stageAnchor.add(userTransformGroup);
+localPlayerPosGroup.add(userTransformGroup);
 
 const modelSlot = new THREE.Group();
 userTransformGroup.add(modelSlot);
 
-// Ultra-lightweight baked radial contact shadow plane (0ms GPU cost vs heavy shadowMap)
+// Remote players container inside the same shared arena
+const remotePlayersGroup = new THREE.Group();
+stageAnchor.add(remotePlayersGroup);
+
 function createSoftShadowTexture() {
   const c = document.createElement("canvas");
   c.width = 128;
@@ -196,13 +159,16 @@ function createSoftShadowTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+const sharedShadowTexture = createSoftShadowTexture();
+const sharedShadowMaterial = new THREE.MeshBasicMaterial({
+  map: sharedShadowTexture,
+  transparent: true,
+  depthWrite: false,
+});
+
 const contactShadow = new THREE.Mesh(
   new THREE.PlaneGeometry(0.85, 0.85),
-  new THREE.MeshBasicMaterial({
-    map: createSoftShadowTexture(),
-    transparent: true,
-    depthWrite: false
-  })
+  sharedShadowMaterial
 );
 contactShadow.rotation.x = -Math.PI / 2;
 contactShadow.position.y = 0.002;
@@ -213,16 +179,45 @@ const studioRing = new THREE.Mesh(
   new THREE.MeshBasicMaterial({
     color: 0xfbbf24,
     transparent: true,
-    opacity: 0.28,
-    side: THREE.DoubleSide
+    opacity: 0.35,
+    side: THREE.DoubleSide,
   })
 );
 studioRing.rotation.x = -Math.PI / 2;
 studioRing.position.y = 0.003;
 userTransformGroup.add(studioRing);
 
+function createNameplateSprite(label) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "rgba(10, 15, 28, 0.78)";
+  ctx.beginPath();
+  ctx.roundRect(12, 10, 232, 44, 22);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(251, 191, 36, 0.75)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "bold 24px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, 128, 33, 210);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+  const sprite = new THREE.Sprite(material);
+  sprite.scale.set(0.55, 0.14, 1);
+  sprite.position.set(0, 0.82, 0);
+  return sprite;
+}
+
 // ============================================================================
-// 4. OFFICIAL THREE.JS HIT-TEST RETICLE & CONTROLLERS (EXACT MATRIX LOCK)
+// 3. WEBXR HIT-TEST RETICLE & CONTROLLERS
 // ============================================================================
 const reticle = new THREE.Mesh(
   new THREE.RingGeometry(0.15, 0.2, 32).rotateX(-Math.PI / 2),
@@ -249,17 +244,14 @@ function setArStatus(state) {
     arStatusText.textContent = "Move phone slowly to detect a surface...";
   } else if (state === "ready") {
     arStatusDot.classList.add("ready");
-    arStatusText.textContent = "Tap screen to place";
+    arStatusText.textContent = "Tap screen to place arena";
   }
 }
 
 function onSelect() {
   if (!isInAr || !reticle.visible) return;
-
-  // Official Three.js webxr_ar_hittest placement: direct matrix decompose!
   reticle.matrix.decompose(stageAnchor.position, stageAnchor.quaternion, stageAnchor.scale);
 
-  // Face the placed model toward the user
   const xrCam = renderer.xr.getCamera();
   xrCam.getWorldPosition(_camWorldPos);
   userTransformGroup.rotation.y = Math.atan2(
@@ -284,11 +276,8 @@ const controller2 = renderer.xr.getController(1);
 controller2.addEventListener("select", onSelect);
 scene.add(controller2);
 
-// ============================================================================
-// 5. OFFICIAL ARBUTTON + CROSS-PLATFORM FALLBACK (ANDROID / iOS / DESKTOP)
-// ============================================================================
-btnEnterAr.classList.add("hidden"); // Replaced by official ARButton on WebXR devices
-btnExitAr.classList.add("hidden");  // ARButton handles START AR / STOP AR natively
+btnEnterAr.classList.add("hidden");
+btnExitAr.classList.add("hidden");
 
 async function setupArEntry() {
   const ua = navigator.userAgent || "";
@@ -306,11 +295,10 @@ async function setupArEntry() {
   }
 
   if (webxrSupported) {
-    // Official Three.js ARButton with hit-test + dom-overlay
     const arBtn = ARButton.createButton(renderer, {
       requiredFeatures: ["hit-test"],
       optionalFeatures: ["dom-overlay"],
-      domOverlay: { root: uiOverlay }
+      domOverlay: { root: uiOverlay },
     });
     arCtaRow.prepend(arBtn);
   } else if (isIOS) {
@@ -332,6 +320,7 @@ renderer.xr.addEventListener("sessionstart", () => {
 
   controls.enabled = false;
   studioRing.visible = false;
+  arenaRing.visible = false;
   stageAnchor.visible = false;
   reticle.visible = false;
   btnReposition.classList.add("hidden");
@@ -349,12 +338,12 @@ renderer.xr.addEventListener("sessionend", () => {
   setArStatus("hidden");
   btnReposition.classList.add("hidden");
 
-  // Restore 3D studio preview cleanly
   stageAnchor.position.set(0, 0, 0);
   stageAnchor.quaternion.identity();
   stageAnchor.scale.set(1, 1, 1);
   stageAnchor.visible = true;
   studioRing.visible = true;
+  arenaRing.visible = true;
   controls.enabled = true;
 });
 
@@ -369,7 +358,7 @@ btnReposition.addEventListener("click", (e) => {
 });
 
 // ============================================================================
-// 6. GLTF + DRACO + MESHOPT LOADER WITH IN-MEMORY CACHING
+// 4. GLTF + DRACO + MESHOPT LOADER WITH CACHING
 // ============================================================================
 const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
@@ -381,6 +370,7 @@ gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
 const modelCache = new Map();
 let activeEntry = null;
+let activeModelId = MODELS[0].id;
 let loadRequestToken = 0;
 let isPlaying = true;
 
@@ -449,7 +439,6 @@ async function fetchAndPrepareModel(cfg) {
     }
   });
 
-  // Auto-Grounding & Scaling via Box3 so bottom sits flush at y = 0
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3());
@@ -468,22 +457,22 @@ async function fetchAndPrepareModel(cfg) {
   );
   wrapper.add(root);
 
+  const animations = gltf.animations || [];
   let mixer = null;
-  const hasAnimations = Boolean(gltf.animations && gltf.animations.length > 0);
+  const hasAnimations = animations.length > 0;
   if (hasAnimations) {
     mixer = new THREE.AnimationMixer(root);
-    gltf.animations.forEach((clip) => {
-      mixer.clipAction(clip).play();
-    });
+    animations.forEach((clip) => mixer.clipAction(clip).play());
   }
 
-  const entry = { cfg, wrapper, mixer, hasAnimations, resolvedUrl };
+  const entry = { cfg, wrapper, root, animations, mixer, hasAnimations, resolvedUrl };
   modelCache.set(cfg.id, entry);
   return entry;
 }
 
 async function selectModel(modelId) {
   const cfg = MODELS.find((m) => m.id === modelId) || MODELS[0];
+  activeModelId = cfg.id;
   const token = ++loadRequestToken;
 
   document.querySelectorAll(".model-pill").forEach((pill) => {
@@ -501,7 +490,6 @@ async function selectModel(modelId) {
     if (token !== loadRequestToken) return;
 
     setLoaderProgress(false);
-
     modelSlot.clear();
     modelSlot.add(entry.wrapper);
     activeEntry = entry;
@@ -515,30 +503,22 @@ async function selectModel(modelId) {
     }
 
     popInProgress = 0.0;
+    multiplayer.updateLocal({ modelId: cfg.id }, true);
 
     if (!isInAr) {
-      controls.target.set(0, cfg.arHeight * 0.45, 0);
+      controls.target.set(localPlayerPosGroup.position.x, cfg.arHeight * 0.45, localPlayerPosGroup.position.z);
       controls.update();
     }
   } catch (err) {
     if (token !== loadRequestToken) return;
     console.error("Model load error:", err);
     setLoaderProgress(false);
-    showToast(
-      window.location.protocol === "file:"
-        ? "Browsers block .glb files over file://. Serve over HTTP/HTTPS (e.g. GitHub Pages or python -m http.server)."
-        : `Could not load ${cfg.name}. Check that ${cfg.paths[0]} is committed.`,
-      8000
-    );
+    showToast(`Could not load ${cfg.name}. Check ${cfg.paths[0]}.`, 7000);
   }
 }
 
 function buildModelPills() {
   modelSwitcher.innerHTML = "";
-  if (MODELS.length <= 1) {
-    modelSwitcher.classList.add("hidden");
-    return;
-  }
   modelSwitcher.classList.remove("hidden");
   MODELS.forEach((m) => {
     const btn = document.createElement("button");
@@ -555,7 +535,137 @@ function buildModelPills() {
 }
 
 // ============================================================================
-// 7. TRANSFORM CONTROLS & PASSIVE TWO-FINGER PINCH / TWIST
+// 5. MULTIPLAYER SYNC & REMOTE AVATAR SPAWNING
+// ============================================================================
+const multiplayer = new MultiplayerService("christmas-arena");
+const remotePlayers = new Map(); // uid -> { group, transformGroup, modelHolder, mixer, data, loadingModelId }
+let localNameSprite = null;
+
+async function attachRemoteModel(remoteEntry, modelId) {
+  if (remoteEntry.loadingModelId === modelId) return;
+  remoteEntry.loadingModelId = modelId;
+
+  const cfg = MODELS.find((m) => m.id === modelId) || MODELS[0];
+  try {
+    const prepared = await fetchAndPrepareModel(cfg);
+    if (!remotePlayers.has(remoteEntry.data.uid)) return;
+
+    remoteEntry.modelHolder.clear();
+    const clonedWrapper = SkeletonUtils.clone(prepared.wrapper);
+    remoteEntry.modelHolder.add(clonedWrapper);
+
+    remoteEntry.mixer = null;
+    if (prepared.animations.length > 0) {
+      const clonedRoot = clonedWrapper.children[0] || clonedWrapper;
+      remoteEntry.mixer = new THREE.AnimationMixer(clonedRoot);
+      prepared.animations.forEach((clip) => remoteEntry.mixer.clipAction(clip).play());
+    }
+  } catch (err) {
+    console.warn(`[Multiplayer] Failed to load remote model ${modelId}:`, err);
+  }
+}
+
+function handlePlayersSnapshot(playersMap, localUid) {
+  const totalOnline = Object.keys(playersMap || {}).length;
+  playersOnlinePill.textContent = `👥 ${totalOnline} Online`;
+
+  const { toSpawn, toUpdate, toRemove } = diffRemotePlayers(
+    localUid,
+    playersMap,
+    new Set(remotePlayers.keys())
+  );
+
+  for (const uid of toRemove) {
+    const entry = remotePlayers.get(uid);
+    if (entry) {
+      remotePlayersGroup.remove(entry.group);
+      remotePlayers.delete(uid);
+    }
+  }
+
+  for (const p of toSpawn) {
+    const group = new THREE.Group();
+    group.position.set(p.x, 0, p.z);
+
+    const transformGroup = new THREE.Group();
+    transformGroup.rotation.y = p.rotationY;
+    transformGroup.scale.setScalar(p.scale);
+    group.add(transformGroup);
+
+    const modelHolder = new THREE.Group();
+    transformGroup.add(modelHolder);
+
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.85, 0.85),
+      sharedShadowMaterial
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.002;
+    transformGroup.add(shadow);
+
+    const nameplate = createNameplateSprite(p.name);
+    group.add(nameplate);
+
+    remotePlayersGroup.add(group);
+
+    const remoteEntry = {
+      group,
+      transformGroup,
+      modelHolder,
+      mixer: null,
+      data: p,
+      loadingModelId: null,
+    };
+    remotePlayers.set(p.uid, remoteEntry);
+    attachRemoteModel(remoteEntry, p.modelId);
+  }
+
+  for (const p of toUpdate) {
+    const entry = remotePlayers.get(p.uid);
+    if (!entry) continue;
+    const prevModelId = entry.data.modelId;
+    entry.data = p;
+    if (prevModelId !== p.modelId) {
+      attachRemoteModel(entry, p.modelId);
+    }
+  }
+}
+
+joinForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  btnJoinArena.disabled = true;
+  joinStatusEl.textContent = "Signing in to Firebase...";
+
+  try {
+    const localState = await multiplayer.join({
+      playerName: playerNameInput.value,
+      modelId: activeModelId,
+      onPlayersChange: handlePlayersSnapshot,
+      onError: (err) => showToast(`Realtime DB error: ${err.message}`, 6000),
+    });
+
+    localPlayerPosGroup.position.set(localState.x, 0, localState.z);
+    if (localNameSprite) {
+      localPlayerPosGroup.remove(localNameSprite);
+    }
+    localNameSprite = createNameplateSprite(`${localState.name} (You)`);
+    localPlayerPosGroup.add(localNameSprite);
+
+    joinModal.classList.add("hidden");
+    showToast(`Joined as ${localState.name}! Use WASD / arrows to move.`, 4000);
+  } catch (err) {
+    console.error("Join failed:", err);
+    joinStatusEl.textContent = `Could not join: ${err.message}`;
+    btnJoinArena.disabled = false;
+  }
+});
+
+window.addEventListener("beforeunload", () => {
+  multiplayer.leave();
+});
+
+// ============================================================================
+// 6. TRANSFORM & MOVEMENT CONTROLS
 // ============================================================================
 let userScale = 1.0;
 let popInProgress = 1.0;
@@ -568,24 +678,67 @@ function applyUserScale(nextScale) {
   scaleReadout.textContent = `${Math.round(userScale * 100)}%`;
 }
 
+function moveLocalPlayer(dx, dz) {
+  const next = clampPosition(
+    localPlayerPosGroup.position.x + dx,
+    localPlayerPosGroup.position.z + dz
+  );
+  localPlayerPosGroup.position.set(next.x, 0, next.z);
+  multiplayer.updateLocal({ x: next.x, z: next.z });
+  if (!isInAr) {
+    controls.target.set(next.x, (activeEntry?.cfg.arHeight || 0.55) * 0.45, next.z);
+  }
+}
+
+const MOVE_STEP = 0.25;
+btnMoveLeft.addEventListener("click", (e) => {
+  e.stopPropagation();
+  moveLocalPlayer(-MOVE_STEP, 0);
+});
+btnMoveRight.addEventListener("click", (e) => {
+  e.stopPropagation();
+  moveLocalPlayer(MOVE_STEP, 0);
+});
+btnMoveUp.addEventListener("click", (e) => {
+  e.stopPropagation();
+  moveLocalPlayer(0, -MOVE_STEP);
+});
+btnMoveDown.addEventListener("click", (e) => {
+  e.stopPropagation();
+  moveLocalPlayer(0, MOVE_STEP);
+});
+
+const pressedKeys = new Set();
+window.addEventListener("keydown", (e) => {
+  if (document.activeElement === playerNameInput) return;
+  pressedKeys.add(e.key.toLowerCase());
+});
+window.addEventListener("keyup", (e) => {
+  pressedKeys.delete(e.key.toLowerCase());
+});
+
 btnScaleDown.addEventListener("click", (e) => {
   e.stopPropagation();
   applyUserScale(userScale * 0.85);
+  multiplayer.updateLocal({ scale: userScale }, true);
 });
 
 btnScaleUp.addEventListener("click", (e) => {
   e.stopPropagation();
   applyUserScale(userScale * 1.18);
+  multiplayer.updateLocal({ scale: userScale }, true);
 });
 
 btnRotLeft.addEventListener("click", (e) => {
   e.stopPropagation();
   userTransformGroup.rotation.y -= Math.PI / 6;
+  multiplayer.updateLocal({ rotationY: userTransformGroup.rotation.y }, true);
 });
 
 btnRotRight.addEventListener("click", (e) => {
   e.stopPropagation();
   userTransformGroup.rotation.y += Math.PI / 6;
+  multiplayer.updateLocal({ rotationY: userTransformGroup.rotation.y }, true);
 });
 
 btnPlayToggle.addEventListener("click", (e) => {
@@ -593,59 +746,25 @@ btnPlayToggle.addEventListener("click", (e) => {
   if (!activeEntry || !activeEntry.hasAnimations) return;
   isPlaying = !isPlaying;
   btnPlayToggle.textContent = isPlaying ? "⏸" : "▶";
+  multiplayer.updateLocal({ isPlaying }, true);
 });
 
 btnResetView.addEventListener("click", (e) => {
   e.stopPropagation();
   applyUserScale(1.0);
   userTransformGroup.rotation.y = 0;
+  localPlayerPosGroup.position.set(0, 0, 0);
+  multiplayer.updateLocal({ x: 0, z: 0, rotationY: 0, scale: 1.0 }, true);
   if (!isInAr) {
     const h = activeEntry ? activeEntry.cfg.arHeight : 0.55;
-    camera.position.set(0.0, h, 1.25);
+    camera.position.set(0.0, h + 0.2, 1.85);
     controls.target.set(0, h * 0.45, 0);
     controls.update();
   }
 });
 
-// Passive two-finger touch listener (never blocks WebXR native select!)
-let prevPinchDist = 0;
-let prevTwistAngle = 0;
-
-window.addEventListener("touchstart", (e) => {
-  if (e.touches.length === 2) {
-    const dx = e.touches[1].clientX - e.touches[0].clientX;
-    const dy = e.touches[1].clientY - e.touches[0].clientY;
-    prevPinchDist = Math.hypot(dx, dy);
-    prevTwistAngle = Math.atan2(dy, dx);
-  }
-}, { passive: true });
-
-window.addEventListener("touchmove", (e) => {
-  if (e.touches.length === 2 && isInAr && isModelPlacedInAr) {
-    const dx = e.touches[1].clientX - e.touches[0].clientX;
-    const dy = e.touches[1].clientY - e.touches[0].clientY;
-    const dist = Math.hypot(dx, dy);
-    const angle = Math.atan2(dy, dx);
-
-    if (prevPinchDist > 12) {
-      applyUserScale(userScale * (dist / prevPinchDist));
-    }
-    let dAngle = angle - prevTwistAngle;
-    if (dAngle > Math.PI) dAngle -= Math.PI * 2;
-    if (dAngle < -Math.PI) dAngle += Math.PI * 2;
-    userTransformGroup.rotation.y -= dAngle * 1.3;
-
-    prevPinchDist = dist;
-    prevTwistAngle = angle;
-  }
-}, { passive: true });
-
-window.addEventListener("touchend", () => {
-  prevPinchDist = 0;
-}, { passive: true });
-
 // ============================================================================
-// 8. ANIMATION & OFFICIAL THREE.JS HIT-TEST LOOP
+// 7. ANIMATION & RENDER LOOP
 // ============================================================================
 const clock = new THREE.Clock();
 
@@ -655,8 +774,22 @@ window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-renderer.setAnimationLoop((timestamp, frame) => {
+renderer.setAnimationLoop((_timestamp, frame) => {
   const dt = Math.min(clock.getDelta(), 0.05);
+
+  // Smooth keyboard movement (WASD / Arrow keys)
+  if (joinModal.classList.contains("hidden") && pressedKeys.size > 0) {
+    let vx = 0;
+    let vz = 0;
+    if (pressedKeys.has("w") || pressedKeys.has("arrowup")) vz -= 1;
+    if (pressedKeys.has("s") || pressedKeys.has("arrowdown")) vz += 1;
+    if (pressedKeys.has("a") || pressedKeys.has("arrowleft")) vx -= 1;
+    if (pressedKeys.has("d") || pressedKeys.has("arrowright")) vx += 1;
+    if (vx !== 0 || vz !== 0) {
+      const len = Math.hypot(vx, vz);
+      moveLocalPlayer((vx / len) * dt * 1.4, (vz / len) * dt * 1.4);
+    }
+  }
 
   if (popInProgress < 1.0) {
     popInProgress = Math.min(1.0, popInProgress + dt * 3.5);
@@ -668,29 +801,44 @@ renderer.setAnimationLoop((timestamp, frame) => {
     activeEntry.mixer.update(dt);
   }
 
-  // Exact official Three.js webxr_ar_hittest pipeline
+  // Smoothly interpolate all remote players' positions, rotations, scales & animations
+  const lerpAlpha = Math.min(1, dt * 10);
+  for (const entry of remotePlayers.values()) {
+    const target = entry.data;
+    entry.group.position.x = THREE.MathUtils.lerp(entry.group.position.x, target.x, lerpAlpha);
+    entry.group.position.z = THREE.MathUtils.lerp(entry.group.position.z, target.z, lerpAlpha);
+    entry.transformGroup.rotation.y = THREE.MathUtils.lerp(
+      entry.transformGroup.rotation.y,
+      target.rotationY,
+      lerpAlpha
+    );
+    const curScale = entry.transformGroup.scale.x;
+    entry.transformGroup.scale.setScalar(THREE.MathUtils.lerp(curScale, target.scale, lerpAlpha));
+
+    if (target.isPlaying && entry.mixer) {
+      entry.mixer.update(dt);
+    }
+  }
+
   if (frame) {
     const referenceSpace = renderer.xr.getReferenceSpace();
     const session = renderer.xr.getSession();
 
     if (hitTestSourceRequested === false) {
-      session.requestReferenceSpace("viewer").then(function (viewerSpace) {
-        session.requestHitTestSource({ space: viewerSpace }).then(function (source) {
+      session.requestReferenceSpace("viewer").then((viewerSpace) => {
+        session.requestHitTestSource({ space: viewerSpace }).then((source) => {
           hitTestSource = source;
         });
       });
-
-      session.addEventListener("end", function () {
+      session.addEventListener("end", () => {
         hitTestSourceRequested = false;
         hitTestSource = null;
       });
-
       hitTestSourceRequested = true;
     }
 
     if (hitTestSource && !isModelPlacedInAr) {
       const hitTestResults = frame.getHitTestResults(hitTestSource);
-
       if (hitTestResults.length) {
         const hit = hitTestResults[0];
         reticle.visible = true;
@@ -709,7 +857,7 @@ renderer.setAnimationLoop((timestamp, frame) => {
 });
 
 // ============================================================================
-// 9. INITIALIZE
+// 8. INITIALIZE
 // ============================================================================
 buildModelPills();
 setupArEntry();
