@@ -8,8 +8,8 @@
 import { VillageMultiplayer } from "./src/multiplayer/village-sync.js";
 
 const TILE = 32;
-const COLS = 96; // 3072 px
-const ROWS = 70; // 2240 px
+const COLS = 122; // 3904 px
+const ROWS = 88; // 2816 px
 const WORLD = {
   width: COLS * TILE,
   height: ROWS * TILE,
@@ -311,7 +311,8 @@ const ZONE_LABELS = [
   { text: "Wishing Square",     tx: 48.5, ty: 26.8 },
   { text: "DJ Leo's Disco",     tx: 28.0, ty: 40.5 },
   { text: "Gingerbread Bakery", tx: 68.0, ty: 40.5 },
-  { text: "Frozen Lake",        tx: 87.0, ty: 23.6 }
+  { text: "Frozen Lake",        tx: 87.0, ty: 23.6 },
+  { text: "⛸️ Ice Skating & Snowball Arena", tx: 97.0, ty: 54.0 }
 ];
 
 const LANDMARKS = [
@@ -426,6 +427,17 @@ const LANDMARKS = [
     radius: 86
   },
   {
+    id: "skating_arena",
+    name: "Ice Skating & Snowball Arena",
+    prompt: "Start Snowball Arena Rush!",
+    icon: "⛸️",
+    x: 88.5 * TILE,
+    y: 54.8 * TILE,
+    interactX: 88.5 * TILE,
+    interactY: 55.2 * TILE,
+    radius: 85
+  },
+  {
     id: "station_north",
     name: "North Train Station",
     prompt: "Summon Express Toy Train",
@@ -453,7 +465,9 @@ const LANDMARKS = [
 const LAMP_COORDS = [
   [40, 28], [56, 28], [40, 39], [56, 39], [40, 45], [56, 45],
   [24, 34], [65, 34], [11, 22], [11, 33], [80, 22], [80, 49],
-  [41, 18], [55, 18], [45, 55], [52, 55]
+  [41, 18], [55, 18], [45, 55], [52, 55],
+  // South-East Ice Skating & Snowball Arena Lamps
+  [81, 55], [96, 55], [112, 55], [81, 78], [96, 78], [112, 78]
 ];
 
 // ============================================================================
@@ -1417,6 +1431,23 @@ function buildGatherWorld() {
   // 2. Expanded Slippery Frozen Lake (East District: 12×23 tiles!) + Fishing Pier
   fillRectTiles(81, 24, 12, 23, T_ICE, 0);
   fillRectTiles(86, 45, 2, 2, T_WOOD_FLOOR, 0); // Wooden Ice-Fishing Pier
+
+  // 2B. South-East Ice Skating & Snowball Arena (30×22 tiles of open ice!)
+  fillRectTiles(79, 49, 3, 7, T_COBBLESTONE, 0);   // Connecting walkway from SE Avenue
+  fillRectTiles(82, 54, 14, 2, T_WOOD_FLOOR, 0);   // Wooden spectator & skate-lace deck
+  fillRectTiles(82, 56, 30, 22, T_ICE, 0);         // Main open Ice Skating & Snowball Arena
+  for (let fx = 82; fx <= 112; fx += 3) {
+    animatedLights.push({
+      x: fx * TILE + 16,
+      y: 55.6 * TILE,
+      col: ["#ef4444", "#fbbf24", "#38bdf8", "#4ade80"][fx % 4]
+    });
+    animatedLights.push({
+      x: fx * TILE + 16,
+      y: 78.2 * TILE,
+      col: ["#38bdf8", "#4ade80", "#ef4444", "#fbbf24"][fx % 4]
+    });
+  }
 
   // 3. Perimeter Toy Train Loop (tx = 16..78, ty = 20..52)
   const layTrackTile = (tx, ty) => {
@@ -2510,7 +2541,10 @@ function updateDistrictSubtitle(p) {
     return;
   }
   if (p.onIce) {
-    onlineStatusEl.textContent = "⛸️ Slippery Frozen Lake • Local Mode";
+    onlineStatusEl.textContent =
+      p.x >= 82 * TILE && p.y >= 54 * TILE
+        ? "⛸️ SE Ice Skating & Snowball Arena"
+        : "⛸️ Slippery Frozen Lake • Local Mode";
     return;
   }
   if (p.onDisco || (p.x > 20 * TILE && p.x < 36 * TILE && p.y > 40 * TILE && p.y < 51 * TILE)) {
@@ -3891,6 +3925,10 @@ function triggerActiveHotspot() {
     spawnRunawayCookie(now, true);
   } else if (hs.id === "ice_fishing") {
     castIceFishingLine(now);
+  } else if (hs.id === "skating_arena") {
+    sayLocalMessage("⛸️❄️ SNOWBALL ARENA RUSH! Slide & press Space to throw!", true);
+    spawnPixelBurst(97 * TILE, 67 * TILE, ["#38bdf8", "#ffffff", "#fbbf24"], 30);
+    spawnSparkles(hs.x, hs.y, ["⛸️", "❄️", "🎯"]);
   } else if (hs.id === "nearby_player") {
     if (chatInput) {
       chatInput.placeholder = `Chat with ${hs.targetName}...`;
