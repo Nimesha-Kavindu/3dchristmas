@@ -730,10 +730,11 @@ btnMoveDown.addEventListener("click", (e) => {
 
 const pressedKeys = new Set();
 window.addEventListener("keydown", (e) => {
-  if (document.activeElement === playerNameInput) return;
+  if (!e.key || document.activeElement === playerNameInput) return;
   pressedKeys.add(e.key.toLowerCase());
 });
 window.addEventListener("keyup", (e) => {
+  if (!e.key) return;
   pressedKeys.delete(e.key.toLowerCase());
 });
 

@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "start": "python3 -m http.server 8095",
+    "check": "node --check src/app.js && node --check src/config/firebase.js && node --check src/config/models.js && node --check src/multiplayer/player-state.js && node --check src/multiplayer/multiplayer-service.js",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "NO_PROXY=127.0.0.1,localhost http_proxy= https_proxy= HTTP_PROXY= HTTPS_PROXY= python3 tests/e2e_browser_test.py",
+    "test:all": "npm run check && npm test && npm run test:e2e"
   }
 }

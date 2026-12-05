@@ -5,6 +5,8 @@
 // DJ Penguin Disco • Runaway Cookie • Ice-Fishing Hole • Espresso Jitters Bar
 // ============================================================================
 
+import { VillageMultiplayer } from "./src/multiplayer/village-sync.js";
+
 const TILE = 32;
 const COLS = 96; // 3072 px
 const ROWS = 70; // 2240 px
@@ -2952,6 +2954,29 @@ export function updatePlayer(dt, now) {
         bestD = d;
       }
     }
+
+    // Proximity player chat hotspot when close to another villager
+    if (!nearest && state.remotePlayers.size > 0) {
+      let closestPlayer = null;
+      let closestDist = 140;
+      state.remotePlayers.forEach((rp) => {
+        const d = Math.hypot(p.x - rp.x, p.y - rp.y);
+        if (d <= closestDist) {
+          closestDist = d;
+          closestPlayer = rp;
+        }
+      });
+      if (closestPlayer) {
+        nearest = {
+          id: "nearby_player",
+          icon: "💬",
+          prompt: `Chat with ${closestPlayer.name}`,
+          targetName: closestPlayer.name,
+          x: closestPlayer.x,
+          y: closestPlayer.y,
+        };
+      }
+    }
   }
 
   const prevId = state.activeHotspot ? state.activeHotspot.id + state.activeHotspot.prompt : "";
@@ -3866,6 +3891,16 @@ function triggerActiveHotspot() {
     spawnRunawayCookie(now, true);
   } else if (hs.id === "ice_fishing") {
     castIceFishingLine(now);
+  } else if (hs.id === "nearby_player") {
+    if (chatInput) {
+      chatInput.placeholder = `Chat with ${hs.targetName}...`;
+      chatInput.focus();
+    }
+    if (!state.chatOpen && chatDrawer) {
+      state.chatOpen = true;
+      chatDrawer.classList.remove("hidden");
+      chatUnreadDot?.classList.add("hidden");
+    }
   }
 }
 
@@ -3968,7 +4003,9 @@ function sayLocalMessage(text, saveToHistory = true) {
     try { localStorage.setItem(STORAGE_KEYS.chat, JSON.stringify(chatHistory)); } catch {}
     renderChatHistory();
     if (!state.chatOpen) chatUnreadDot.classList.remove("hidden");
+    villageMp.sendChat(`${meta.emoji} ${p.name}`, text);
   }
+  villageMp.syncLocal(p, true);
 }
 
 chatForm.addEventListener("submit", (e) => {
@@ -4073,6 +4110,63 @@ function loadSavedProfile() {
   } catch {}
 }
 
+const villageMp = new VillageMultiplayer();
+let mpJoined = false;
+
+function handleVillagePlayersSnapshot(playersMap, localUid) {
+  const now = performance.now();
+  const seen = new Set();
+
+  for (const [uid, data] of Object.entries(playersMap || {})) {
+    if (!uid || uid === localUid || !data) continue;
+    seen.add(uid);
+
+    const existing = state.remotePlayers.get(uid);
+    if (existing) {
+      existing.name = data.name || existing.name;
+      existing.avatar = data.avatar || existing.avatar;
+      existing.targetX = Number.isFinite(data.x) ? data.x : existing.x;
+      existing.targetY = Number.isFinite(data.y) ? data.y : existing.y;
+      existing.dir = data.dir ?? existing.dir;
+      existing.frame = data.frame ?? existing.frame;
+      existing.isMoving = Boolean(data.isMoving);
+      existing.onDisco = Boolean(data.onDisco);
+      if (data.bubbleActive && data.bubbleText) {
+        if (existing.bubbleText !== data.bubbleText) {
+          existing.bubbleText = data.bubbleText;
+          existing.bubbleUntil = now + 5000;
+        }
+      }
+    } else {
+      state.remotePlayers.set(uid, {
+        id: uid,
+        name: data.name || "Villager",
+        avatar: data.avatar || "boy_alex",
+        x: Number.isFinite(data.x) ? data.x : WORLD.spawnX,
+        y: Number.isFinite(data.y) ? data.y : WORLD.spawnY,
+        targetX: Number.isFinite(data.x) ? data.x : WORLD.spawnX,
+        targetY: Number.isFinite(data.y) ? data.y : WORLD.spawnY,
+        dir: data.dir || 0,
+        frame: data.frame || 0,
+        isMoving: Boolean(data.isMoving),
+        onDisco: Boolean(data.onDisco),
+        bubbleText: data.bubbleActive ? (data.bubbleText || "") : "",
+        bubbleUntil: data.bubbleActive ? now + 5000 : 0,
+      });
+    }
+  }
+
+  for (const existingUid of Array.from(state.remotePlayers.keys())) {
+    if (!seen.has(existingUid)) {
+      state.remotePlayers.delete(existingUid);
+    }
+  }
+}
+
+window.addEventListener("beforeunload", () => {
+  villageMp.leave();
+});
+
 entryForm.addEventListener("submit", (e) => {
   e.preventDefault();
   const cleanName = (playerNameInput.value || "").trim().slice(0, 18) || "You";
@@ -4090,6 +4184,27 @@ entryForm.addEventListener("submit", (e) => {
   state.entered = true;
   entryModal.classList.add("hidden");
   startBackgroundMusic();
+
+  if (!mpJoined) {
+    mpJoined = true;
+    villageMp
+      .join(state.localPlayer, {
+        onPlayersSnapshot: handleVillagePlayersSnapshot,
+        onChatSnapshot: (list) => {
+          if (list.length > 0) {
+            chatHistory = list.slice(-40);
+            renderChatHistory();
+          }
+        },
+      })
+      .catch((err) => {
+        mpJoined = false;
+        console.warn("[Village RTDB] Multiplayer join failed:", err.message);
+      });
+  } else {
+    villageMp.syncLocal(state.localPlayer, true);
+  }
+
   if (first) {
     const now = performance.now();
     nextGiftSpawnAt = now + 3000;
@@ -4210,6 +4325,24 @@ function gameLoop(now) {
 
   updateTrainAndAttractions(dt, now);
   updatePlayer(dt, now);
+  if (state.entered) {
+    villageMp.syncLocal(state.localPlayer);
+    const lerp = Math.min(1, dt * 12);
+    let nearbyNames = [];
+    state.remotePlayers.forEach((rp) => {
+      rp.x += (rp.targetX - rp.x) * lerp;
+      rp.y += (rp.targetY - rp.y) * lerp;
+      if (Math.hypot(state.localPlayer.x - rp.x, state.localPlayer.y - rp.y) <= 140) {
+        nearbyNames.push(rp.name);
+      }
+    });
+    if (chatInput && document.activeElement !== chatInput) {
+      chatInput.placeholder =
+        nearbyNames.length > 0
+          ? `💬 Near ${nearbyNames[0]} — say hi...`
+          : "Say something...";
+    }
+  }
   updateNPCs(dt, now);
   updateSnowballsAndParticles(dt, now);
   renderWorld(now);

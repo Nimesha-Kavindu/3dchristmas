@@ -8,6 +8,7 @@ import { getDatabase } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-
 export const firebaseConfig = {
   apiKey: "AIzaSyBWr_lgCggUawb-BbpQtKuKYIXXmYTbOew",
   authDomain: "d-christmas.firebaseapp.com",
+  databaseURL: "https://d-christmas-default-rtdb.firebaseio.com",
   projectId: "d-christmas",
   storageBucket: "d-christmas.firebasestorage.app",
   messagingSenderId: "118159669668",
