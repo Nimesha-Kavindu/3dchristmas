@@ -222,6 +222,17 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
+.score-pill.crown-pill {
+  color: #fef3c7;
+  box-shadow:
+    0 8px 22px rgba(2, 6, 23, 0.42),
+    0 0 0 1px rgba(251, 191, 36, 0.65) inset;
+}
+
+.score-pill.crown-pill strong {
+  color: #fbbf24;
+}
+
 /* Active Mystery Gift Power-Up Timer Pill (Top-Center) */
 .effect-banner {
   position: fixed;
@@ -278,7 +289,7 @@ html, body {
   right: max(12px, env(safe-area-inset-right));
   padding: 8px;
   border-radius: 14px;
-  width: 218px;
+  width: 234px;
 }
 
 .minimap-header {
@@ -299,8 +310,8 @@ html, body {
 
 #minimap-canvas {
   display: block;
-  width: 200px;
-  height: 140px;
+  width: 216px;
+  height: 158px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
@@ -926,7 +937,7 @@ html, body {
   }
   #minimap-canvas {
     width: 142px;
-    height: 100px;
+    height: 104px;
   }
   .avatar-grid {
     grid-template-columns: repeat(3, 1fr);
