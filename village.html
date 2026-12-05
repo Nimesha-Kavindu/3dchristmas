@@ -25,6 +25,10 @@
       </div>
 
       <div class="top-right-controls">
+        <div id="snowball-score-pill" class="score-pill glass" title="NPCs frozen with snowballs">
+          ❄️ Hits: <strong id="snowball-hits-count">0</strong>
+        </div>
+
         <button id="player-badge-btn" class="player-badge glass" type="button" title="Change Avatar or Name">
           <span id="hud-avatar-icon" class="badge-avatar">🎅</span>
           <span id="hud-player-name">Traveler</span>
@@ -43,6 +47,18 @@
         </a>
       </div>
     </header>
+
+    <!-- Active Mystery Gift Power-Up Timer Pill (Top-Center) -->
+    <div id="effect-banner" class="effect-banner glass hidden" role="status" aria-live="polite">
+      <div class="effect-banner-row">
+        <span id="effect-icon">☕</span>
+        <span id="effect-name">Hot Cocoa Boost</span>
+        <span id="effect-time" class="effect-time">8.0s</span>
+      </div>
+      <div class="effect-bar-track">
+        <div id="effect-bar-fill" class="effect-bar-fill"></div>
+      </div>
+    </div>
 
     <!-- Toggleable Live Mini-Map -->
     <aside id="minimap-panel" class="minimap-panel glass" aria-label="Village Mini-Map">
@@ -78,14 +94,20 @@
       </div>
     </div>
 
-    <!-- Bottom Bar: Quick Emotes / Wishes + Chat Input -->
+    <!-- Bottom Bar: Throw Button + Quick Emotes / Wishes + Chat Input -->
     <footer class="bottom-bar">
-      <div class="quick-emotes glass" role="toolbar" aria-label="Quick Wishes and Emotes">
-        <button class="emote-btn" type="button" data-emote="🎄" title="Christmas Tree">🎄</button>
-        <button class="emote-btn" type="button" data-emote="❄️" title="Snowflake">❄️</button>
-        <button class="emote-btn" type="button" data-emote="🎁" title="Gift">🎁</button>
-        <button class="emote-btn" type="button" data-emote="🎅" title="Santa">🎅</button>
-        <button class="emote-btn wish-pill" type="button" data-emote="Merry Christmas! ✨">Merry Christmas!</button>
+      <div class="emote-action-row">
+        <button id="btn-throw-snowball" class="throw-snowball-btn glass" type="button" title="Throw Snowball (Spacebar or Click Map)">
+          ❄️ <span>Throw</span>
+        </button>
+
+        <div class="quick-emotes glass" role="toolbar" aria-label="Quick Wishes and Emotes">
+          <button class="emote-btn" type="button" data-emote="🎄" title="Christmas Tree">🎄</button>
+          <button class="emote-btn" type="button" data-emote="❄️" title="Snowflake">❄️</button>
+          <button class="emote-btn" type="button" data-emote="🎁" title="Gift">🎁</button>
+          <button class="emote-btn" type="button" data-emote="🎅" title="Santa">🎅</button>
+          <button class="emote-btn wish-pill" type="button" data-emote="Merry Christmas! ✨">Merry Christmas!</button>
+        </div>
       </div>
 
       <form id="chat-form" class="chat-bar glass" autocomplete="off">
@@ -133,7 +155,7 @@
         <button class="primary-cta" type="submit">✨ Enter Village</button>
       </form>
 
-      <p class="controls-footnote">Move with <kbd>WASD</kbd> / <kbd>Arrows</kbd> or Touch Joystick • Press <kbd>E</kbd> near landmarks</p>
+      <p class="controls-footnote">Move: <kbd>WASD</kbd>/<kbd>Arrows</kbd> • Snowball: <kbd>Space</kbd> or Click • Interact: <kbd>E</kbd></p>
     </div>
   </div>
 
