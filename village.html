@@ -25,21 +25,22 @@
       </div>
 
       <div class="top-right-controls">
-        <div id="crown-score-pill" class="score-pill crown-pill glass hidden" title="Runaway Gingerbread Cookies Caught!">
-          👑 Cookies: <strong id="crown-count">0</strong>
+        <div id="stats-pill" class="score-pill glass" title="Snowball Hits & Runaway Cookies Caught">
+          <span class="stat-item">❄️ <strong id="snowball-hits-count">0</strong></span>
+          <span id="crown-score-wrap" class="stat-item crown-stat hidden"><span class="stat-sep">•</span> 👑 <strong id="crown-count">0</strong></span>
         </div>
 
-        <div id="snowball-score-pill" class="score-pill glass" title="NPCs frozen with snowballs">
-          ❄️ Hits: <strong id="snowball-hits-count">0</strong>
-        </div>
-
-        <button id="player-badge-btn" class="player-badge glass" type="button" title="Change Avatar or Name">
-          <span id="hud-avatar-icon" class="badge-avatar">🎅</span>
+        <button id="player-badge-btn" class="player-badge glass" type="button" title="Change Character or Name">
+          <canvas id="hud-avatar-canvas" class="badge-avatar-canvas" width="24" height="24"></canvas>
           <span id="hud-player-name">Traveler</span>
         </button>
 
-        <button id="btn-toggle-minimap" class="nav-pill glass active" type="button" title="Toggle Mini-Map">
-          🗺️ <span class="hide-sm">Map</span>
+        <button id="btn-toggle-bgm" class="nav-pill icon-only glass active" type="button" title="Toggle Background Music" aria-label="Toggle Background Music">
+          🔊
+        </button>
+
+        <button id="btn-toggle-minimap" class="nav-pill icon-only glass" type="button" title="Toggle Mini-Map" aria-label="Toggle Mini-Map">
+          🗺️
         </button>
 
         <a href="./index.html" class="nav-pill glass accent-gold" title="Open 3D WebAR Experience">
@@ -64,8 +65,8 @@
       </div>
     </div>
 
-    <!-- Toggleable Live Mini-Map -->
-    <aside id="minimap-panel" class="minimap-panel glass" aria-label="Village Mini-Map">
+    <!-- Toggleable Live Mini-Map (Hidden by default to keep screen clean) -->
+    <aside id="minimap-panel" class="minimap-panel glass hidden" aria-label="Village Mini-Map">
       <div class="minimap-header">
         <span>Village Map</span>
         <span id="player-coords">1000, 740</span>
@@ -98,35 +99,38 @@
       </div>
     </div>
 
-    <!-- Bottom Bar: Throw Button + Quick Emotes / Wishes + Chat Input -->
+    <!-- Bottom Bar: Compact Single-Row Gather.town Dock + Quick-Emote Popover -->
     <footer class="bottom-bar">
-      <div class="emote-action-row">
-        <button id="btn-throw-snowball" class="throw-snowball-btn glass" type="button" title="Throw Snowball (Spacebar or Click Map)">
-          ❄️ <span>Throw</span>
-        </button>
-
-        <div class="quick-emotes glass" role="toolbar" aria-label="Quick Wishes and Emotes">
-          <button class="emote-btn" type="button" data-emote="🎄" title="Christmas Tree">🎄</button>
-          <button class="emote-btn" type="button" data-emote="❄️" title="Snowflake">❄️</button>
-          <button class="emote-btn" type="button" data-emote="🎁" title="Gift">🎁</button>
-          <button class="emote-btn" type="button" data-emote="🎅" title="Santa">🎅</button>
-          <button class="emote-btn wish-pill" type="button" data-emote="Merry Christmas! ✨">Merry Christmas!</button>
-        </div>
+      <div id="emote-popover" class="quick-emotes glass hidden" role="toolbar" aria-label="Quick Wishes and Emotes">
+        <button class="emote-btn" type="button" data-emote="🎄" title="Christmas Tree">🎄</button>
+        <button class="emote-btn" type="button" data-emote="❄️" title="Snowflake">❄️</button>
+        <button class="emote-btn" type="button" data-emote="🎁" title="Gift">🎁</button>
+        <button class="emote-btn" type="button" data-emote="👋" title="Wave">👋</button>
+        <button class="emote-btn wish-pill" type="button" data-emote="Merry Christmas! ✨">Merry Christmas!</button>
       </div>
 
-      <form id="chat-form" class="chat-bar glass" autocomplete="off">
-        <button id="btn-toggle-drawer" class="chat-log-btn" type="button" title="Toggle Chat History" aria-label="Toggle chat history">
-          💬 <span id="chat-unread-dot" class="unread-dot hidden"></span>
+      <div class="bottom-dock">
+        <button id="btn-throw-snowball" class="throw-snowball-btn glass" type="button" title="Throw Snowball (Spacebar or Click Map)">
+          ❄️ <span class="hide-sm">Throw</span>
         </button>
-        <input
-          id="chat-input"
-          type="text"
-          maxlength="90"
-          placeholder="Say something or share good cheer..."
-          aria-label="Chat message"
-        />
-        <button class="chat-send-btn" type="submit">Send</button>
-      </form>
+
+        <form id="chat-form" class="chat-bar glass" autocomplete="off">
+          <button id="btn-toggle-emotes" class="chat-log-btn" type="button" title="Quick Emotes & Wishes" aria-label="Quick Emotes">
+            😊
+          </button>
+          <input
+            id="chat-input"
+            type="text"
+            maxlength="90"
+            placeholder="Say something..."
+            aria-label="Chat message"
+          />
+          <button class="chat-send-btn" type="submit">Send</button>
+          <button id="btn-toggle-drawer" class="chat-log-btn" type="button" title="Chat History" aria-label="Toggle chat history">
+            💬 <span id="chat-unread-dot" class="unread-dot hidden"></span>
+          </button>
+        </form>
+      </div>
     </footer>
   </div>
 
@@ -138,7 +142,7 @@
       <div class="modal-badge">❄️ Winter Wonderland Square</div>
       <h2 id="entry-title">Welcome to Christmas Village</h2>
       <p class="modal-sub">
-        Pick a character and explore the expanded winter village—ride the Toy Train, bowl snowmen on Sledding Hill, dance in DJ Penguin's Disco, fish the Frozen Lake, and visit Santa's Cabin!
+        Pick your boy or girl character and explore the winter village—ride the Toy Train, bowl snowmen on Sledding Hill, dance at the Disco, fish the Frozen Lake, and visit Santa's Cabin!
       </p>
 
       <form id="entry-form" autocomplete="off">
@@ -239,6 +243,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Looping Christmas Background Music -->
+  <audio id="bgm-audio" src="./sub_clair-christmas-640379.mp3" loop preload="auto"></audio>
 
   <script type="module" src="./village.js"></script>
 </body>

@@ -124,14 +124,14 @@ html, body {
 .player-badge {
   appearance: none;
   color: var(--text-main);
-  padding: 7px 13px;
+  padding: 5px 12px 5px 7px;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   border-color: rgba(251, 191, 36, 0.38);
   transition: transform 0.12s ease, background 0.16s ease;
 }
@@ -144,9 +144,18 @@ html, body {
   transform: scale(0.96);
 }
 
-.badge-avatar {
-  font-size: 1.05rem;
-  line-height: 1;
+.badge-avatar-canvas {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  flex-shrink: 0;
+}
+
+.nav-pill.icon-only {
+  padding: 7px 10px;
 }
 
 .nav-pill {
@@ -196,24 +205,35 @@ html, body {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 
-/* Snowball Hit Counter Pill */
+/* Unified Stats Pill */
 .score-pill {
-  padding: 7px 13px;
+  padding: 6px 12px;
   border-radius: 999px;
-  font-size: 0.79rem;
+  font-size: 0.77rem;
   font-weight: 700;
   color: #e0f2fe;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   box-shadow:
     0 8px 22px rgba(2, 6, 23, 0.42),
-    0 0 0 1px rgba(56, 189, 248, 0.45) inset;
+    0 0 0 1px rgba(56, 189, 248, 0.42) inset;
   transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .score-pill.bump {
-  transform: scale(1.18);
+  transform: scale(1.16);
+}
+
+.score-pill .stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.score-pill .stat-sep {
+  opacity: 0.45;
+  margin: 0 2px;
 }
 
 .score-pill strong {
@@ -222,14 +242,7 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
-.score-pill.crown-pill {
-  color: #fef3c7;
-  box-shadow:
-    0 8px 22px rgba(2, 6, 23, 0.42),
-    0 0 0 1px rgba(251, 191, 36, 0.65) inset;
-}
-
-.score-pill.crown-pill strong {
+.score-pill .crown-stat strong {
   color: #fbbf24;
 }
 
@@ -320,7 +333,7 @@ html, body {
 .interact-prompt-wrap {
   position: fixed;
   left: 50%;
-  bottom: 124px;
+  bottom: 72px;
   transform: translateX(-50%);
   pointer-events: auto;
   z-index: 14;
@@ -371,7 +384,7 @@ html, body {
   pointer-events: auto;
   position: fixed;
   right: max(12px, env(safe-area-inset-right));
-  bottom: 122px;
+  bottom: 70px;
   width: min(330px, calc(100vw - 24px));
   max-height: 270px;
   border-radius: 16px;
@@ -469,7 +482,7 @@ html, body {
   transform: translate(0px, 0px);
 }
 
-/* Bottom Chat & Quick Emotes Bar */
+/* Bottom Dock (Single Sleek Row + Floating Quick-Emote Popover) */
 .bottom-bar {
   display: flex;
   flex-direction: column;
@@ -479,13 +492,13 @@ html, body {
   margin-top: auto;
 }
 
-.emote-action-row {
+.bottom-dock {
   pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  max-width: 100%;
+  width: min(560px, 100%);
 }
 
 .throw-snowball-btn {
@@ -495,11 +508,11 @@ html, body {
   background: linear-gradient(135deg, rgba(2, 132, 199, 0.92), rgba(30, 64, 175, 0.92));
   border: 1.5px solid rgba(15, 23, 42, 0.85);
   box-shadow:
-    0 8px 22px rgba(2, 132, 199, 0.42),
-    0 0 0 1px rgba(125, 211, 252, 0.72) inset;
+    0 8px 22px rgba(2, 132, 199, 0.36),
+    0 0 0 1px rgba(125, 211, 252, 0.65) inset;
   border-radius: 999px;
-  padding: 7px 14px;
-  font-size: 0.82rem;
+  padding: 9px 14px;
+  font-size: 0.8rem;
   font-weight: 800;
   cursor: pointer;
   display: inline-flex;
@@ -565,9 +578,10 @@ html, body {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: min(540px, 100%);
-  padding: 6px 8px;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 5px 7px;
   border-radius: 999px;
 }
 
@@ -746,11 +760,11 @@ html, body {
   margin-bottom: 10px;
 }
 
-/* Avatar Selection Cards */
+/* Avatar Selection Cards (6 Gather.town Boys & Girls) */
 .avatar-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
   margin-bottom: 18px;
 }
 
@@ -781,8 +795,8 @@ html, body {
 }
 
 .avatar-option canvas {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 60px;
   display: block;
   image-rendering: pixelated;
   image-rendering: crisp-edges;

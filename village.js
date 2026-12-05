@@ -22,11 +22,156 @@ const STORAGE_KEYS = {
 };
 
 const AVATARS = [
-  { id: "santa",       label: "Santa",       emoji: "🎅", hat: "#dc2626", coat: "#dc2626", trim: "#ffffff", skin: "#fbcfe8", hair: "#ffffff" },
-  { id: "elf",         label: "Elf",         emoji: "🧝", hat: "#16a34a", coat: "#15803d", trim: "#fbbf24", skin: "#fed7aa", hair: "#92400e" },
-  { id: "snowman",     label: "Snowman",     emoji: "⛄", hat: "#1e293b", coat: "#f8fafc", trim: "#ef4444", skin: "#ffffff", hair: "#f8fafc" },
-  { id: "reindeer",    label: "Reindeer",    emoji: "🦌", hat: "#b45309", coat: "#78350f", trim: "#ef4444", skin: "#a16207", hair: "#451a03" },
-  { id: "gingerbread", label: "Gingerbread", emoji: "🍪", hat: "#ffffff", coat: "#b45309", trim: "#22c55e", skin: "#b45309", hair: "#ffffff" }
+  {
+    id: "boy_alex",
+    label: "Alex",
+    emoji: "🧑",
+    gender: "boy",
+    hairStyle: "spiky",
+    hair: "#1e293b",
+    hairHi: "#334155",
+    skin: "#fdd0b1",
+    skinSh: "#f0b493",
+    top: "#475569",
+    topSh: "#334155",
+    accent: "#e2e8f0",
+    pants: "#1d4ed8",
+    shoes: "#f8fafc",
+    scarf: null,
+    hat: null,
+    glasses: false
+  },
+  {
+    id: "girl_maya",
+    label: "Maya",
+    emoji: "👧",
+    gender: "girl",
+    hairStyle: "long",
+    hair: "#7c2d12",
+    hairHi: "#9a3412",
+    skin: "#fed7ba",
+    skinSh: "#edb693",
+    top: "#e11d48",
+    topSh: "#be123c",
+    accent: "#fecdd3",
+    pants: "#1e293b",
+    shoes: "#991b1b",
+    scarf: "#ffffff",
+    hat: null,
+    glasses: false
+  },
+  {
+    id: "boy_leo",
+    label: "Leo",
+    emoji: "🧑",
+    gender: "boy",
+    hairStyle: "parted",
+    hair: "#5b3218",
+    hairHi: "#7c4724",
+    skin: "#f6c49f",
+    skinSh: "#e0a57f",
+    top: "#15803d",
+    topSh: "#166534",
+    accent: "#fbbf24",
+    pants: "#334155",
+    shoes: "#0f172a",
+    scarf: null,
+    hat: null,
+    glasses: true
+  },
+  {
+    id: "girl_chloe",
+    label: "Chloe",
+    emoji: "👧",
+    gender: "girl",
+    hairStyle: "hat_long",
+    hair: "#1e1b2e",
+    hairHi: "#3b3556",
+    skin: "#e9b58f",
+    skinSh: "#cf9670",
+    top: "#ea580c",
+    topSh: "#c2410c",
+    accent: "#fef3c7",
+    pants: "#1e3a8a",
+    shoes: "#78350f",
+    scarf: "#fde68a",
+    hat: { brim: "#dc2626", crown: "#b91c1c", pom: "#ffffff" },
+    glasses: false
+  },
+  {
+    id: "boy_sam",
+    label: "Sam",
+    emoji: "🧑",
+    gender: "boy",
+    hairStyle: "beanie",
+    hair: "#0f172a",
+    hairHi: "#334155",
+    skin: "#c68b59",
+    skinSh: "#a46d3f",
+    top: "#0284c7",
+    topSh: "#0369a1",
+    accent: "#bae6fd",
+    pants: "#1e293b",
+    shoes: "#f1f5f9",
+    scarf: null,
+    hat: { brim: "#ffffff", crown: "#dc2626", pom: "#ffffff" },
+    glasses: false
+  },
+  {
+    id: "girl_luna",
+    label: "Luna",
+    emoji: "👧",
+    gender: "girl",
+    hairStyle: "bob",
+    hair: "#d97706",
+    hairHi: "#fbbf24",
+    skin: "#fde0c8",
+    skinSh: "#efc3a4",
+    top: "#7c3aed",
+    topSh: "#6d28d9",
+    accent: "#e9d5ff",
+    pants: "#0f172a",
+    shoes: "#e2e8f0",
+    scarf: null,
+    hat: null,
+    glasses: true
+  }
+];
+
+const EXTRA_CHARACTER_STYLES = [
+  {
+    id: "boy_dj",
+    hairStyle: "spiky",
+    hair: "#0f172a",
+    hairHi: "#38bdf8",
+    skin: "#f6c49f",
+    skinSh: "#e0a57f",
+    top: "#1e1b4b",
+    topSh: "#0f172a",
+    accent: "#22d3ee",
+    pants: "#1e293b",
+    shoes: "#f43f5e",
+    scarf: null,
+    hat: null,
+    glasses: true,
+    headphones: "#22d3ee"
+  },
+  {
+    id: "boy_guard",
+    hairStyle: "parted",
+    hair: "#451a03",
+    hairHi: "#78350f",
+    skin: "#fed7ba",
+    skinSh: "#edb693",
+    top: "#1e3a8a",
+    topSh: "#172554",
+    accent: "#fbbf24",
+    pants: "#0f172a",
+    shoes: "#020617",
+    scarf: null,
+    hat: { brim: "#fbbf24", crown: "#1e3a8a", pom: null },
+    glasses: false
+  }
 ];
 
 const DEFAULT_WISHES = [
@@ -61,7 +206,7 @@ const ICE_FISHING_CATCHES = [
 // ============================================================================
 const state = {
   entered: false,
-  selectedAvatar: "santa",
+  selectedAvatar: "boy_alex",
   snowballHits: 0,
   cookiesCaught: 0,
   hasCrown: false,
@@ -72,7 +217,7 @@ const state = {
   localPlayer: {
     id: "local_" + Math.random().toString(36).slice(2, 9),
     name: "You",
-    avatar: "santa",
+    avatar: "boy_alex",
     x: WORLD.spawnX,
     y: WORLD.spawnY,
     vx: 0,
@@ -93,8 +238,9 @@ const state = {
   remotePlayers: new Map(),
   camera: { x: WORLD.spawnX, y: WORLD.spawnY },
   activeHotspot: null,
-  minimapVisible: true,
+  minimapVisible: false,
   chatOpen: false,
+  emotesOpen: false,
   lastSyncAt: 0
 };
 
@@ -154,21 +300,16 @@ function buildCutawayRoom(x0, y0, w, h, floorType, doors = []) {
   }
 }
 
-// Foreground Zone Labels (always rendered ABOVE trees, buildings & props!)
+// Subtle Gather.town-Style Foreground Zone Labels (clean, never cluttering paths or sprites!)
 const ZONE_LABELS = [
-  { text: "🎅 Santa's Workshop",       tx: 13.5, ty: 5.5 },
-  { text: "🚨 Naughty/Nice Scanner",   tx: 13.5, ty: 15.8 },
-  { text: "🛷 Sledding Bowling Hill",  tx: 48.5, ty: 3.3 },
-  { text: "📮 Christmas Post Office",  tx: 82.5, ty: 5.5 },
-  { text: "🚂 North Train Station",    tx: 37.5, ty: 18.2 },
-  { text: "☕ Hot Cocoa & Espresso",   tx: 28.0, ty: 24.5 },
-  { text: "🎄 Giant Wishing Tree",     tx: 48.5, ty: 28.6 },
-  { text: "🔥 Cozy Bonfire",           tx: 48.5, ty: 40.3 },
-  { text: "🕺 DJ Penguin's Disco",     tx: 28.0, ty: 41.4 },
-  { text: "🍪 Gingerbread Bakery",     tx: 68.0, ty: 41.4 },
-  { text: "⛸️ Slippery Frozen Lake",   tx: 86.5, ty: 25.3 },
-  { text: "🎣 Ice-Fishing Hole",       tx: 86.5, ty: 41.8 },
-  { text: "🚂 South Train Station",    tx: 48.5, ty: 55.2 }
+  { text: "Santa's Workshop",   tx: 13.5, ty: 4.5 },
+  { text: "Sledding Hill",      tx: 48.5, ty: 2.8 },
+  { text: "Post Office",        tx: 82.5, ty: 4.5 },
+  { text: "Cocoa & Espresso",   tx: 28.0, ty: 23.5 },
+  { text: "Wishing Square",     tx: 48.5, ty: 26.8 },
+  { text: "DJ Leo's Disco",     tx: 28.0, ty: 40.5 },
+  { text: "Gingerbread Bakery", tx: 68.0, ty: 40.5 },
+  { text: "Frozen Lake",        tx: 87.0, ty: 23.6 }
 ];
 
 const LANDMARKS = [
@@ -442,89 +583,192 @@ function makePixCanvas(pw, ph, scale = 2) {
   return { canvas: c, g };
 }
 
+function drawGatherHumanFrame(av, dir, step) {
+  const { canvas: c, g } = makePixCanvas(22, 30, 2);
+  const oy = step === 0 ? 0 : -1;
+  const legL = step === 1 ? -1 : step === 2 ? 1 : 0;
+  const legR = -legL;
+  const armL = step === 1 ? 1 : step === 2 ? -1 : 0;
+  const armR = -armL;
+
+  // Back long hair layer (for long-haired girls facing down/side)
+  if (av.hairStyle === "long" || av.hairStyle === "hat_long") {
+    g.fillStyle = "#181d2f";
+    g.fillRect(4, 9 + oy, 14, 10);
+    g.fillStyle = av.hair;
+    g.fillRect(5, 10 + oy, 12, 8);
+  }
+
+  // Legs & Sneakers
+  g.fillStyle = "#181d2f";
+  g.fillRect(6, 21 + Math.min(0, legL), 4, 7);
+  g.fillRect(12, 21 + Math.min(0, legR), 4, 7);
+  g.fillStyle = av.pants;
+  g.fillRect(7, 21 + Math.min(0, legL), 3, 4);
+  g.fillRect(12, 21 + Math.min(0, legR), 3, 4);
+  // Crisp shoes
+  g.fillStyle = av.shoes;
+  g.fillRect(7, 25 + Math.min(0, legL), 3, 2);
+  g.fillRect(12, 25 + Math.min(0, legR), 3, 2);
+
+  // Arms + Hands
+  g.fillStyle = "#181d2f";
+  g.fillRect(3, 14 + oy + armL, 3, 7);
+  g.fillRect(16, 14 + oy + armR, 3, 7);
+  g.fillStyle = av.topSh;
+  g.fillRect(4, 15 + oy + armL, 2, 4);
+  g.fillRect(16, 15 + oy + armR, 2, 4);
+  g.fillStyle = av.skin;
+  g.fillRect(4, 19 + oy + armL, 2, 2);
+  g.fillRect(16, 19 + oy + armR, 2, 2);
+
+  // Torso (Hoodie / Cardigan / Cozy Winter Sweater)
+  g.fillStyle = "#181d2f";
+  g.fillRect(5, 13 + oy, 12, 9);
+  g.fillStyle = av.top;
+  g.fillRect(6, 14 + oy, 10, 7);
+  g.fillStyle = av.topSh;
+  g.fillRect(6, 19 + oy, 10, 2);
+
+  // Clothing details (hoodie collar / stripes / cozy scarf)
+  if (dir !== 1) {
+    g.fillStyle = av.accent;
+    if (av.hairStyle === "spiky") {
+      // Hoodie drawstrings
+      g.fillRect(9, 15 + oy, 1, 3);
+      g.fillRect(12, 15 + oy, 1, 3);
+    } else if (av.hairStyle === "long" || av.hairStyle === "bob") {
+      // Cozy sweater collar & subtle chest trim
+      g.fillRect(8, 14 + oy, 6, 1);
+      g.fillRect(7, 17 + oy, 8, 1);
+    } else {
+      // Jacket zipper / badge
+      g.fillRect(10, 14 + oy, 2, 6);
+    }
+    if (av.scarf) {
+      g.fillStyle = av.scarf;
+      g.fillRect(6, 14 + oy, 10, 2);
+      g.fillRect(12, 16 + oy, 2, 3);
+    }
+  }
+
+  // Head Outline + Ears
+  g.fillStyle = "#181d2f";
+  g.fillRect(5, 3 + oy, 12, 11);
+  g.fillRect(4, 5 + oy, 14, 8);
+  g.fillStyle = av.skinSh;
+  g.fillRect(4, 9 + oy, 1, 2);
+  g.fillRect(17, 9 + oy, 1, 2);
+
+  // Face Skin + Shading
+  g.fillStyle = av.skin;
+  g.fillRect(6, 5 + oy, 10, 8);
+  g.fillStyle = av.skinSh;
+  g.fillRect(6, 12 + oy, 10, 1);
+
+  if (dir === 1) {
+    // Facing Away — full hair back!
+    g.fillStyle = av.hair;
+    g.fillRect(5, 4 + oy, 12, 9);
+    g.fillStyle = av.hairHi;
+    g.fillRect(7, 5 + oy, 8, 2);
+    if (av.hairStyle === "long" || av.hairStyle === "hat_long") {
+      g.fillRect(5, 13 + oy, 12, 5);
+    }
+  } else {
+    const sh = dir === 2 ? -1 : dir === 3 ? 1 : 0;
+    // Expressive Gather.town eyes (2px tall with subtle cheek blush)
+    g.fillStyle = "#181d2f";
+    if (dir !== 3) g.fillRect(8 + sh, 9 + oy, 2, 2);
+    if (dir !== 2) g.fillRect(12 + sh, 9 + oy, 2, 2);
+    // Tiny eye glint
+    g.fillStyle = "#ffffff";
+    if (dir !== 3) g.fillRect(8 + sh, 9 + oy, 1, 1);
+    if (dir !== 2) g.fillRect(12 + sh, 9 + oy, 1, 1);
+
+    // Optional stylish glasses!
+    if (av.glasses) {
+      g.fillStyle = "#0f172a";
+      g.fillRect(7 + sh, 8 + oy, 4, 1);
+      g.fillRect(11 + sh, 8 + oy, 4, 1);
+      g.fillRect(10 + sh, 9 + oy, 2, 1);
+    } else if (av.gender === "girl") {
+      g.fillStyle = "#fda4af";
+      if (dir !== 3) g.fillRect(7 + sh, 11 + oy, 2, 1);
+      if (dir !== 2) g.fillRect(13 + sh, 11 + oy, 2, 1);
+    }
+
+    // Hair Front & Top Bangs by Style
+    g.fillStyle = av.hair;
+    g.fillRect(5, 3 + oy, 12, 4);
+    g.fillStyle = av.hairHi;
+    g.fillRect(7, 4 + oy, 7, 1);
+
+    if (av.hairStyle === "spiky") {
+      g.fillStyle = av.hair;
+      g.fillRect(6, 2 + oy, 2, 2);
+      g.fillRect(10, 1 + oy, 3, 2);
+      g.fillRect(14, 2 + oy, 2, 2);
+      g.fillRect(7, 6 + oy, 2, 2);
+      g.fillRect(11, 6 + oy, 2, 2);
+      g.fillRect(15, 6 + oy, 2, 3);
+    } else if (av.hairStyle === "parted") {
+      g.fillStyle = av.hair;
+      g.fillRect(5, 5 + oy, 4, 3);
+      g.fillRect(9, 5 + oy, 7, 2);
+      g.fillRect(16, 5 + oy, 1, 4);
+    } else if (av.hairStyle === "long" || av.hairStyle === "hat_long") {
+      g.fillStyle = av.hair;
+      g.fillRect(5, 5 + oy, 2, 10);
+      g.fillRect(15, 5 + oy, 2, 10);
+      g.fillRect(7, 6 + oy, 4, 2);
+      g.fillRect(12, 6 + oy, 3, 2);
+    } else if (av.hairStyle === "bob") {
+      g.fillStyle = av.hair;
+      g.fillRect(4, 5 + oy, 3, 8);
+      g.fillRect(15, 5 + oy, 3, 8);
+      g.fillRect(7, 6 + oy, 8, 2);
+    } else if (av.hairStyle === "beanie") {
+      g.fillStyle = av.hair;
+      g.fillRect(5, 6 + oy, 2, 3);
+      g.fillRect(15, 6 + oy, 2, 3);
+    }
+  }
+
+  // Optional Cozy Winter Hat / Guard Cap / Beanie
+  if (av.hat) {
+    g.fillStyle = "#181d2f";
+    g.fillRect(4, 1 + oy, 14, 5);
+    g.fillStyle = av.hat.crown;
+    g.fillRect(5, 2 + oy, 12, 3);
+    g.fillStyle = av.hat.brim;
+    g.fillRect(4, 4 + oy, 14, 2);
+    if (av.hat.pom) {
+      g.fillStyle = av.hat.pom;
+      g.fillRect(10, 0 + oy, 3, 2);
+    }
+  }
+
+  // Optional Neon DJ Headphones
+  if (av.headphones) {
+    g.fillStyle = av.headphones;
+    g.fillRect(4, 3 + oy, 14, 2);
+    g.fillRect(3, 6 + oy, 2, 5);
+    g.fillRect(17, 6 + oy, 2, 5);
+    g.fillStyle = "#f43f5e";
+    g.fillRect(3, 8 + oy, 2, 2);
+    g.fillRect(17, 8 + oy, 2, 2);
+  }
+
+  return c;
+}
+
 function bakeCharacterSprites() {
-  AVATARS.forEach((av) => {
+  [...AVATARS, ...EXTRA_CHARACTER_STYLES].forEach((av) => {
     const dirs = [[], [], [], []];
     for (let dir = 0; dir < 4; dir++) {
       for (let step = 0; step < 3; step++) {
-        const { canvas: c, g } = makePixCanvas(20, 26, 2);
-        const oy = step === 0 ? 0 : 1;
-        const legL = step === 1 ? -1 : step === 2 ? 1 : 0;
-        const legR = -legL;
-
-        g.fillStyle = "#1e2238";
-        g.fillRect(6, 19 + oy + Math.min(0, legL), 3, 5);
-        g.fillRect(11, 19 + oy + Math.min(0, legR), 3, 5);
-        g.fillStyle = av.id === "snowman" ? "#cbd5e1" : "#334155";
-        g.fillRect(7, 19 + oy + Math.min(0, legL), 2, 4);
-        g.fillRect(11, 19 + oy + Math.min(0, legR), 2, 4);
-
-        g.fillStyle = "#1e2238";
-        g.fillRect(4, 12 + oy, 12, 8);
-        g.fillStyle = av.coat;
-        g.fillRect(5, 13 + oy, 10, 6);
-
-        g.fillStyle = av.trim;
-        g.fillRect(5, 16 + oy, 10, 2);
-        if (av.id === "santa" || av.id === "snowman") {
-          g.fillRect(9, 13 + oy, 2, 6);
-        }
-
-        g.fillStyle = av.skin;
-        g.fillRect(4, 16 + oy + legR, 2, 2);
-        g.fillRect(14, 16 + oy + legL, 2, 2);
-
-        g.fillStyle = "#1e2238";
-        g.fillRect(4, 3 + oy, 12, 10);
-        g.fillStyle = av.skin;
-        g.fillRect(5, 4 + oy, 10, 8);
-
-        if (dir === 1) {
-          g.fillStyle = av.hair;
-          g.fillRect(5, 5 + oy, 10, 6);
-        } else {
-          const faceShift = dir === 2 ? -1 : dir === 3 ? 1 : 0;
-          g.fillStyle = "#1e2238";
-          if (dir !== 3) g.fillRect(7 + faceShift, 7 + oy, 2, 2);
-          if (dir !== 2) g.fillRect(11 + faceShift, 7 + oy, 2, 2);
-
-          if (av.id === "santa") {
-            g.fillStyle = "#ffffff";
-            g.fillRect(5, 9 + oy, 10, 4);
-          } else if (av.id === "snowman") {
-            g.fillStyle = "#f97316";
-            g.fillRect(9 + faceShift, 8 + oy, 3, 2);
-          } else if (av.id === "reindeer") {
-            g.fillStyle = "#ef4444";
-            g.fillRect(9 + faceShift, 8 + oy, 2, 2);
-          } else {
-            g.fillStyle = "#fda4af";
-            if (dir !== 3) g.fillRect(6 + faceShift, 9 + oy, 2, 1);
-            if (dir !== 2) g.fillRect(12 + faceShift, 9 + oy, 2, 1);
-          }
-        }
-
-        if (av.id === "reindeer") {
-          g.fillStyle = "#d97706";
-          g.fillRect(4, 0 + oy, 2, 4);
-          g.fillRect(3, 1 + oy, 3, 1);
-          g.fillRect(14, 0 + oy, 2, 4);
-          g.fillRect(14, 1 + oy, 3, 1);
-        } else if (av.id === "gingerbread") {
-          g.fillStyle = "#ffffff";
-          g.fillRect(6, 3 + oy, 8, 2);
-        } else {
-          g.fillStyle = "#1e2238";
-          g.fillRect(4, 1 + oy, 12, 4);
-          g.fillStyle = av.hat;
-          g.fillRect(5, 1 + oy, 10, 3);
-          g.fillStyle = av.trim;
-          g.fillRect(4, 3 + oy, 12, 2);
-          g.fillStyle = av.id === "elf" ? "#fbbf24" : "#ffffff";
-          g.fillRect(14, 0 + oy, 3, 3);
-        }
-
-        dirs[dir].push(c);
+        dirs[dir].push(drawGatherHumanFrame(av, dir, step));
       }
     }
     spriteAtlas.set(av.id, dirs);
@@ -534,93 +778,43 @@ function bakeCharacterSprites() {
   const giftDirs = [[], [], [], []];
   for (let dir = 0; dir < 4; dir++) {
     for (let step = 0; step < 3; step++) {
-      const { canvas: c, g } = makePixCanvas(20, 26, 2);
+      const { canvas: c, g } = makePixCanvas(22, 30, 2);
       const oy = step === 0 ? 0 : -1;
       const legL = step === 1 ? -1 : step === 2 ? 1 : 0;
 
-      g.fillStyle = "#1e2238";
-      g.fillRect(6, 20 + Math.min(0, legL), 3, 4);
-      g.fillRect(11, 20 + Math.min(0, -legL), 3, 4);
+      g.fillStyle = "#181d2f";
+      g.fillRect(7, 23 + Math.min(0, legL), 3, 4);
+      g.fillRect(12, 23 + Math.min(0, -legL), 3, 4);
 
-      g.fillStyle = "#1e2238";
-      g.fillRect(3, 6 + oy, 14, 15);
+      g.fillStyle = "#181d2f";
+      g.fillRect(4, 9 + oy, 14, 15);
       g.fillStyle = "#dc2626";
-      g.fillRect(4, 7 + oy, 12, 13);
+      g.fillRect(5, 10 + oy, 12, 13);
       g.fillStyle = "#ef4444";
-      g.fillRect(3, 6 + oy, 14, 4);
+      g.fillRect(4, 9 + oy, 14, 4);
 
       g.fillStyle = "#fbbf24";
-      g.fillRect(9, 6 + oy, 2, 14);
-      g.fillRect(4, 13 + oy, 12, 2);
-      g.fillRect(6, 3 + oy, 3, 3);
-      g.fillRect(11, 3 + oy, 3, 3);
+      g.fillRect(10, 9 + oy, 2, 14);
+      g.fillRect(5, 16 + oy, 12, 2);
+      g.fillRect(7, 6 + oy, 3, 3);
+      g.fillRect(12, 6 + oy, 3, 3);
       g.fillStyle = "#fef08a";
-      g.fillRect(9, 4 + oy, 2, 2);
+      g.fillRect(10, 7 + oy, 2, 2);
 
       if (dir !== 1) {
         const shift = dir === 2 ? -1 : dir === 3 ? 1 : 0;
         g.fillStyle = "#0f172a";
-        g.fillRect(6 + shift, 10 + oy, 6, 2);
+        g.fillRect(7 + shift, 13 + oy, 6, 2);
         g.fillStyle = "#ffffff";
-        g.fillRect(7 + shift, 10 + oy, 1, 1);
-        g.fillRect(11 + shift, 10 + oy, 1, 1);
+        g.fillRect(8 + shift, 13 + oy, 1, 1);
+        g.fillRect(12 + shift, 13 + oy, 1, 1);
       }
       giftDirs[dir].push(c);
     }
   }
   spriteAtlas.set("giftbox", giftDirs);
 
-  // DJ Penguin Sprite ("penguin") — Tuxedo penguin + neon cyan headphones + cool shades!
-  const pengDirs = [[], [], [], []];
-  for (let dir = 0; dir < 4; dir++) {
-    for (let step = 0; step < 3; step++) {
-      const { canvas: c, g } = makePixCanvas(20, 26, 2);
-      const oy = step === 0 ? 0 : -1;
-      const flip = step === 1 ? -1 : step === 2 ? 1 : 0;
-
-      // Orange webbed feet
-      g.fillStyle = "#f97316";
-      g.fillRect(5, 21 + Math.min(0, flip), 4, 3);
-      g.fillRect(11, 21 + Math.min(0, -flip), 4, 3);
-
-      // Chubby dark-navy tuxedo body + white belly
-      g.fillStyle = "#0f172a";
-      g.fillRect(4, 5 + oy, 12, 17);
-      g.fillStyle = "#1e293b";
-      g.fillRect(5, 6 + oy, 10, 15);
-      if (dir !== 1) {
-        g.fillStyle = "#f8fafc";
-        g.fillRect(6, 12 + oy, 8, 8);
-      }
-
-      // Flippers raised on beat!
-      g.fillStyle = "#0f172a";
-      g.fillRect(2, 12 + oy + flip, 2, 6);
-      g.fillRect(16, 12 + oy - flip, 2, 6);
-
-      // Neon cyan DJ headphones!
-      g.fillStyle = "#22d3ee";
-      g.fillRect(4, 3 + oy, 12, 2);
-      g.fillRect(3, 5 + oy, 2, 5);
-      g.fillRect(15, 5 + oy, 2, 5);
-      g.fillStyle = "#f43f5e";
-      g.fillRect(3, 7 + oy, 2, 2);
-      g.fillRect(15, 7 + oy, 2, 2);
-
-      // Party shades + orange beak
-      if (dir !== 1) {
-        const sh = dir === 2 ? -1 : dir === 3 ? 1 : 0;
-        g.fillStyle = "#a855f7";
-        g.fillRect(6 + sh, 7 + oy, 8, 2);
-        g.fillStyle = "#f97316";
-        g.fillRect(8 + sh, 9 + oy, 4, 2);
-      }
-      pengDirs[dir].push(c);
-    }
-  }
-  spriteAtlas.set("penguin", pengDirs);
-
-  // Runaway Gingerbread Sprinter ("runaway_cookie") — Icing headband & frantic feet!
+  // Runaway Gingerbread Sprinter ("runaway_cookie")
   const cookieDirs = [[], [], [], []];
   for (let dir = 0; dir < 4; dir++) {
     for (let step = 0; step < 3; step++) {
@@ -628,7 +822,6 @@ function bakeCharacterSprites() {
       const oy = step === 1 ? -2 : 0;
       const leg = step === 1 ? -2 : step === 2 ? 2 : 0;
 
-      // Golden cookie legs & arms
       g.fillStyle = "#451a03";
       g.fillRect(5, 19 + Math.min(0, leg), 4, 5);
       g.fillRect(11, 19 + Math.min(0, -leg), 4, 5);
@@ -636,7 +829,6 @@ function bakeCharacterSprites() {
       g.fillRect(6, 19 + Math.min(0, leg), 2, 4);
       g.fillRect(12, 19 + Math.min(0, -leg), 2, 4);
 
-      // Cookie torso + gumdrop buttons
       g.fillStyle = "#451a03";
       g.fillRect(4, 12 + oy, 12, 8);
       g.fillStyle = "#b45309";
@@ -646,7 +838,6 @@ function bakeCharacterSprites() {
       g.fillStyle = "#ef4444";
       g.fillRect(9, 17 + oy, 2, 2);
 
-      // Round cookie head + red sweatband
       g.fillStyle = "#451a03";
       g.fillRect(4, 3 + oy, 12, 10);
       g.fillStyle = "#d97706";
@@ -1523,8 +1714,8 @@ function buildGatherWorld() {
 const NPCS = [
   {
     id: "npc_barnaby",
-    name: "🎧 Barnaby 🎄",
-    avatar: "elf",
+    name: "Barnaby 🎄",
+    avatar: "boy_leo",
     x: 45 * TILE + 16,
     y: 33 * TILE + 16,
     waypoints: [[45, 33], [51, 33], [51, 35], [45, 35]],
@@ -1548,8 +1739,8 @@ const NPCS = [
   },
   {
     id: "npc_tinsel",
-    name: "👮 Officer Tinsel 🚨",
-    avatar: "elf",
+    name: "Officer Sam 🚨",
+    avatar: "boy_guard",
     x: 9.5 * TILE,
     y: 17.5 * TILE,
     waypoints: [[9, 17], [9, 19], [10, 18]],
@@ -1572,9 +1763,9 @@ const NPCS = [
     ]
   },
   {
-    id: "npc_rudolph",
-    name: "🦌 Rudolph 🔴",
-    avatar: "reindeer",
+    id: "npc_nick",
+    name: "Brad ✨",
+    avatar: "boy_alex",
     x: 11 * TILE + 16,
     y: 11 * TILE + 16,
     waypoints: [[11, 11], [16, 11], [14, 12]],
@@ -1592,14 +1783,14 @@ const NPCS = [
     lastGreetAt: 0,
     greetings: [
       "Press E at Santa's desk for 3D AR Magic! ✨",
-      "Checking the sleigh flight plan! 🛷",
+      "Checking the holiday light setup! 🎄",
       "Happy Holidays! 🌟"
     ]
   },
   {
-    id: "npc_pip",
-    name: "🍪 Pip 💌",
-    avatar: "gingerbread",
+    id: "npc_clara",
+    name: "Alison 💌",
+    avatar: "girl_maya",
     x: 80 * TILE + 16,
     y: 11 * TILE + 16,
     waypoints: [[80, 11], [85, 11], [82, 12]],
@@ -1618,13 +1809,13 @@ const NPCS = [
     greetings: [
       "Send a Christmas card from the Post Desk! 💌",
       "Try ice-fishing down at the Frozen Lake! 🎣",
-      "My cousin bolted out of the Bakery oven!! 🏃‍♂️💨"
+      "A cookie just bolted out of the Bakery oven!! 🏃‍♂️💨"
     ]
   },
   {
     id: "npc_frosty",
-    name: "⛄ Frosty ☕",
-    avatar: "snowman",
+    name: "Jinen ☕",
+    avatar: "boy_sam",
     x: 29 * TILE + 16,
     y: 29 * TILE + 16,
     waypoints: [[28, 29], [32, 29], [30, 31]],
@@ -1648,8 +1839,8 @@ const NPCS = [
   },
   {
     id: "npc_pingu",
-    name: "🎧 DJ Pingu 🪩",
-    avatar: "penguin",
+    name: "🎧 DJ Leo 🪩",
+    avatar: "boy_dj",
     x: 23.5 * TILE + 16,
     y: 42.3 * TILE,
     waypoints: [[23, 42], [24, 42]],
@@ -1669,13 +1860,13 @@ const NPCS = [
     greetings: [
       "Step on the neon tiles to AUTO-DANCE!! 🕺🪩",
       "Press E on my booth to drop the Arctic Bass! 🎧🎵",
-      "Noot noot!! Let's party!! 🐧🎶"
+      "Let's party!! 🎶"
     ]
   },
   {
     id: "npc_bella",
-    name: "💃 Bella 🎶",
-    avatar: "elf",
+    name: "Morgan 🎶",
+    avatar: "girl_chloe",
     x: 26 * TILE + 16,
     y: 46 * TILE + 16,
     waypoints: [[24, 45], [31, 45], [31, 47], [24, 47]],
@@ -1692,15 +1883,15 @@ const NPCS = [
     bubbleUntil: 0,
     lastGreetAt: 0,
     greetings: [
-      "Best disco floor at the North Pole!! 🪩💃",
+      "Best disco floor in the village!! 🪩💃",
       "Look at those moves!! 🎶✨",
-      "DJ Pingu never misses a beat! 🐧🎧"
+      "DJ Leo never misses a beat! 🎧"
     ]
   },
   {
     id: "npc_glidey",
-    name: "⛄ Glidey ⛸️",
-    avatar: "snowman",
+    name: "Luna ⛸️",
+    avatar: "girl_luna",
     x: 85 * TILE + 16,
     y: 31 * TILE + 16,
     waypoints: [[83, 28], [90, 28], [90, 37], [83, 37]],
@@ -1719,7 +1910,7 @@ const NPCS = [
     greetings: [
       "Wheee! Huge ice lake—try spinning & fishing! ⛸️🎣",
       "Careful—don't bump into me on the ice! 😆",
-      " rumor says there's a Golden Narwhal in the fishing hole! 🦄"
+      "Rumor says there's a Golden Narwhal in the fishing hole! 🦄"
     ]
   }
 ];
@@ -1735,9 +1926,9 @@ const minimapCanvas = document.getElementById("minimap-canvas");
 const minimapCtx = minimapCanvas.getContext("2d");
 const playerCoordsEl = document.getElementById("player-coords");
 
-const crownPill = document.getElementById("crown-score-pill");
+const statsPill = document.getElementById("stats-pill");
+const crownScoreWrap = document.getElementById("crown-score-wrap");
 const crownCountEl = document.getElementById("crown-count");
-const scorePill = document.getElementById("snowball-score-pill");
 const hitsCountEl = document.getElementById("snowball-hits-count");
 const effectBanner = document.getElementById("effect-banner");
 const effectIconEl = document.getElementById("effect-icon");
@@ -1745,9 +1936,11 @@ const effectNameEl = document.getElementById("effect-name");
 const effectTimeEl = document.getElementById("effect-time");
 const effectBarFill = document.getElementById("effect-bar-fill");
 
-const hudAvatarIcon = document.getElementById("hud-avatar-icon");
+const hudAvatarCanvas = document.getElementById("hud-avatar-canvas");
 const hudPlayerName = document.getElementById("hud-player-name");
 const playerBadgeBtn = document.getElementById("player-badge-btn");
+const btnToggleBgm = document.getElementById("btn-toggle-bgm");
+const bgmAudio = document.getElementById("bgm-audio");
 const btnToggleMinimap = document.getElementById("btn-toggle-minimap");
 
 const interactWrap = document.getElementById("interact-prompt-wrap");
@@ -1756,6 +1949,8 @@ const interactIcon = document.getElementById("interact-icon");
 const interactLabel = document.getElementById("interact-label");
 
 const btnThrowSnowball = document.getElementById("btn-throw-snowball");
+const btnToggleEmotes = document.getElementById("btn-toggle-emotes");
+const emotePopover = document.getElementById("emote-popover");
 
 const chatDrawer = document.getElementById("chat-drawer");
 const chatMessagesEl = document.getElementById("chat-messages");
@@ -1828,13 +2023,17 @@ function spawnPixelBurst(wx, wy, colors = ["#ffffff", "#bae6fd", "#e0f2fe"], cou
   }
 }
 
+function bumpStatsPill() {
+  statsPill.classList.remove("bump");
+  void statsPill.offsetWidth;
+  statsPill.classList.add("bump");
+  setTimeout(() => statsPill.classList.remove("bump"), 220);
+}
+
 function bumpSnowballScore() {
   state.snowballHits++;
   hitsCountEl.textContent = String(state.snowballHits);
-  scorePill.classList.remove("bump");
-  void scorePill.offsetWidth;
-  scorePill.classList.add("bump");
-  setTimeout(() => scorePill.classList.remove("bump"), 220);
+  bumpStatsPill();
 }
 
 function throwSnowballFromPlayer(targetWorldX = null, targetWorldY = null) {
@@ -2016,12 +2215,9 @@ function catchRunawayCookie(now, viaSnowball = false) {
 
   state.hasCrown = true;
   state.cookiesCaught++;
-  crownPill.classList.remove("hidden");
+  crownScoreWrap.classList.remove("hidden");
   crownCountEl.textContent = String(state.cookiesCaught);
-  crownPill.classList.remove("bump");
-  void crownPill.offsetWidth;
-  crownPill.classList.add("bump");
-  setTimeout(() => crownPill.classList.remove("bump"), 240);
+  bumpStatsPill();
 
   spawnPixelBurst(cookieState.x, cookieState.y - 12, ["#fbbf24", "#ef4444", "#4ade80", "#38bdf8", "#f472b6"], 28);
   spawnSparkles(cookieState.x, cookieState.y, ["👑", "🍪", "🎉", "✨"]);
@@ -2138,24 +2334,15 @@ function triggerRandomGiftEffect(gx, gy, now) {
     };
     sayLocalMessage(isGiant ? "🦖 Woah, I'm HUGE!!" : "🐜 Help! Where did I go?!", false);
   } else if (roll === 2) {
-    const opts = ["giftbox", "reindeer", "penguin"];
-    const pick = opts[Math.floor(Math.random() * opts.length)];
     state.activeEffect = {
       type: "disguise",
-      subVariant: pick,
-      icon: pick === "giftbox" ? "🎁" : pick === "penguin" ? "🐧" : "🦌",
-      label: pick === "giftbox" ? "Walking Gift Disguise" : pick === "penguin" ? "DJ Penguin Mode" : "Dancing Reindeer",
-      duration: 10000,
-      until: now + 10000
+      subVariant: "giftbox",
+      icon: "🎁",
+      label: "Walking Gift Disguise",
+      duration: 9500,
+      until: now + 9500
     };
-    sayLocalMessage(
-      pick === "giftbox"
-        ? "🎁 Shhh... I'm just a present!"
-        : pick === "penguin"
-          ? "🐧🎧 Noot noot! Instant party penguin!"
-          : "🦌 Look at me prance!",
-      false
-    );
+    sayLocalMessage("🎁 Shhh... I'm just a walking present!", false);
   } else {
     state.activeEffect = {
       type: "rapid",
@@ -2209,6 +2396,10 @@ btnThrowSnowball.addEventListener("click", (e) => {
 });
 
 canvas.addEventListener("pointerdown", (e) => {
+  if (state.emotesOpen) {
+    state.emotesOpen = false;
+    emotePopover.classList.add("hidden");
+  }
   if (!state.entered || isAnyModalOpen()) return;
   const worldX = e.clientX + (state.camera.x - window.innerWidth / 2);
   const worldY = e.clientY + (state.camera.y - window.innerHeight / 2);
@@ -2318,7 +2509,7 @@ function updateDistrictSubtitle(p) {
     return;
   }
   if (p.onDisco || (p.x > 20 * TILE && p.x < 36 * TILE && p.y > 40 * TILE && p.y < 51 * TILE)) {
-    onlineStatusEl.textContent = "🕺 DJ Penguin's Disco Lounge";
+    onlineStatusEl.textContent = "🎧 DJ Leo's Disco Lounge";
     return;
   }
   if (p.x < 22 * TILE && p.y < 19 * TILE) {
@@ -3133,7 +3324,7 @@ function drawScannerArchOverhead(c, now) {
 function drawGatherOverheadUI(c, entity, isLocal, now, scale = 1) {
   const x = Math.round(entity.x);
   const y = Math.round(entity.y);
-  const topY = Math.round(y - 52 * scale - 4);
+  const topY = Math.round(y - 58 * scale - 4);
 
   c.save();
   c.font = "600 11.5px system-ui, -apple-system, sans-serif";
@@ -3210,7 +3401,7 @@ function drawGatherOverheadUI(c, entity, isLocal, now, scale = 1) {
 
 function drawForegroundZoneLabels(c, camLeft, camTop, vw, vh) {
   c.save();
-  c.font = "700 11.5px system-ui, -apple-system, sans-serif";
+  c.font = "600 11px system-ui, -apple-system, sans-serif";
   c.textAlign = "center";
   c.textBaseline = "middle";
 
@@ -3219,16 +3410,16 @@ function drawForegroundZoneLabels(c, camLeft, camTop, vw, vh) {
     const zy = z.ty * TILE;
     if (zx < camLeft - 140 || zx > camLeft + vw + 140 || zy < camTop - 40 || zy > camTop + vh + 40) continue;
 
-    const w = c.measureText(z.text).width + 20;
-    c.fillStyle = "rgba(15, 23, 42, 0.75)";
-    c.strokeStyle = "rgba(251, 191, 36, 0.48)";
-    c.lineWidth = 1.2;
+    const w = c.measureText(z.text).width + 18;
+    c.fillStyle = "rgba(255, 255, 255, 0.72)";
+    c.strokeStyle = "rgba(148, 163, 184, 0.35)";
+    c.lineWidth = 1;
     c.beginPath();
-    c.roundRect(zx - w / 2, zy - 11, w, 22, 11);
+    c.roundRect(zx - w / 2, zy - 10, w, 20, 10);
     c.fill();
     c.stroke();
 
-    c.fillStyle = "#fef3c7";
+    c.fillStyle = "#334155";
     c.fillText(z.text, zx, zy + 0.5);
   }
   c.restore();
@@ -3369,11 +3560,6 @@ export function renderWorld(now) {
 
   const playerScale = getPlayerScale(now);
   const playerAvatar = getPlayerAvatarId(now);
-  const dancingDisguise =
-    state.activeEffect &&
-    state.activeEffect.type === "disguise" &&
-    (state.activeEffect.subVariant === "reindeer" || state.activeEffect.subVariant === "penguin") &&
-    now < state.activeEffect.until;
   const hasJitters =
     state.activeEffect && state.activeEffect.type === "jitters" && now < state.activeEffect.until;
 
@@ -3430,7 +3616,7 @@ export function renderWorld(now) {
       const entTx = Math.max(0, Math.min(COLS - 1, Math.floor(ent.x / TILE)));
       const entTy = Math.max(0, Math.min(ROWS - 1, Math.floor(ent.y / TILE)));
       const entOnDisco = floorGrid[entTy * COLS + entTx] === T_DISCO || Boolean(ent.alwaysDance);
-      const isDancing = !isFrozen && !state.ridingTrain && (entOnDisco || (isLocal && dancingDisguise));
+      const isDancing = !isFrozen && !state.ridingTrain && entOnDisco;
 
       const shiverX = isFrozen
         ? Math.sin(now * 0.065) * 2.5
@@ -3451,7 +3637,7 @@ export function renderWorld(now) {
         drawSoftShadow(ctx, ent.x, ent.y + 2, 13 * sc, 5.5 * sc, 0.30);
       }
 
-      const frames = spriteAtlas.get(avKey) || spriteAtlas.get("santa");
+      const frames = spriteAtlas.get(avKey) || spriteAtlas.get("boy_alex");
       const frameIdx = isDancing ? (Math.floor(now / 115) % 2 + 1) : (ent.frame || 0);
       const drawDir = isDancing && Math.floor(now / 940) % 4 === 3 ? (Math.floor(now / 110) % 4) : (ent.dir || 0);
       const img = frames[drawDir][frameIdx];
@@ -3664,11 +3850,11 @@ function triggerActiveHotspot() {
   } else if (hs.id === "dj_booth") {
     const pingu = NPCS.find((n) => n.id === "npc_pingu");
     if (pingu) {
-      pingu.bubbleText = "🎧🐧 DROP THE ARCTIC BASS!! PUT YOUR FLIPPERS UP!! 🪩";
+      pingu.bubbleText = "🎧 DROP THE ARCTIC BASS!! EVERYBODY DANCE!! 🪩";
       pingu.bubbleUntil = now + 4500;
     }
     spawnPixelBurst(28 * TILE, 45 * TILE, DISCO_PALETTE, 28);
-    spawnSparkles(28 * TILE, 43 * TILE, ["🪩", "🎵", "💃", "🐧"]);
+    spawnSparkles(28 * TILE, 43 * TILE, ["🪩", "🎵", "💃", "✨"]);
     sayLocalMessage("🪩🎶 BASS DROP!! Everybody onto the disco tiles!!", false);
   } else if (hs.id === "cookie_oven") {
     spawnRunawayCookie(now, true);
@@ -3788,12 +3974,20 @@ chatForm.addEventListener("submit", (e) => {
   chatInput.blur();
 });
 
+btnToggleEmotes.addEventListener("click", (e) => {
+  e.stopPropagation();
+  state.emotesOpen = !state.emotesOpen;
+  emotePopover.classList.toggle("hidden", !state.emotesOpen);
+});
+
 document.querySelectorAll(".emote-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     if (!state.entered) return;
     const emote = btn.dataset.emote || "🎄";
     sayLocalMessage(emote, emote.length > 4);
     spawnSparkles(state.localPlayer.x, state.localPlayer.y, [emote.slice(0, 2), "✨"]);
+    state.emotesOpen = false;
+    emotePopover.classList.add("hidden");
   });
 });
 
@@ -3820,6 +4014,18 @@ btnToggleMinimap.addEventListener("click", () => {
 // ============================================================================
 // 13. ENTRY PICKER & INITIALIZATION
 // ============================================================================
+function updateHudBadgeAvatar(avatarId) {
+  if (!hudAvatarCanvas) return;
+  const hc = hudAvatarCanvas.getContext("2d");
+  hc.imageSmoothingEnabled = false;
+  hc.clearRect(0, 0, hudAvatarCanvas.width, hudAvatarCanvas.height);
+  const spr = spriteAtlas.get(avatarId)?.[0]?.[0];
+  if (spr) {
+    // Crop cleanly onto the face/shoulders in the 24x24 circular badge
+    hc.drawImage(spr, 6, 4, 32, 32, 0, 0, 24, 24);
+  }
+}
+
 function buildAvatarPicker() {
   avatarGrid.innerHTML = "";
   AVATARS.forEach((av) => {
@@ -3830,15 +4036,15 @@ function buildAvatarPicker() {
     btn.setAttribute("aria-checked", String(av.id === state.selectedAvatar));
 
     const prevCanvas = document.createElement("canvas");
-    prevCanvas.width = 48;
-    prevCanvas.height = 52;
+    prevCanvas.width = 44;
+    prevCanvas.height = 60;
     const pc = prevCanvas.getContext("2d");
     pc.imageSmoothingEnabled = false;
     const spr = spriteAtlas.get(av.id)?.[0]?.[0];
-    if (spr) pc.drawImage(spr, 4, 0, 40, 52);
+    if (spr) pc.drawImage(spr, 0, 0, 44, 60);
 
     const lbl = document.createElement("span");
-    lbl.textContent = av.label;
+    lbl.textContent = `${av.label} (${av.gender === "girl" ? "Girl" : "Boy"})`;
     btn.append(prevCanvas, lbl);
 
     btn.addEventListener("click", () => {
@@ -3867,8 +4073,7 @@ entryForm.addEventListener("submit", (e) => {
   state.localPlayer.name = cleanName;
   state.localPlayer.avatar = state.selectedAvatar;
 
-  const meta = AVATARS.find((a) => a.id === state.selectedAvatar) || AVATARS[0];
-  hudAvatarIcon.textContent = meta.emoji;
+  updateHudBadgeAvatar(state.selectedAvatar);
   hudPlayerName.textContent = cleanName;
 
   try {
@@ -3878,6 +4083,7 @@ entryForm.addEventListener("submit", (e) => {
   const first = !state.entered;
   state.entered = true;
   entryModal.classList.add("hidden");
+  startBackgroundMusic();
   if (first) {
     const now = performance.now();
     nextGiftSpawnAt = now + 3000;
@@ -3886,6 +4092,51 @@ entryForm.addEventListener("submit", (e) => {
     spawnSparkles(state.localPlayer.x, state.localPlayer.y, ["🎄", "✨"]);
   }
 });
+
+// ============================================================================
+// 14. LOOPING BACKGROUND MUSIC CONTROLLER
+// ============================================================================
+const BGM_STORAGE_KEY = "xmas_village_bgm_muted_v1";
+let bgmMuted = false;
+try {
+  bgmMuted = localStorage.getItem(BGM_STORAGE_KEY) === "1";
+} catch {}
+
+function syncBgmUi() {
+  if (!btnToggleBgm) return;
+  btnToggleBgm.textContent = bgmMuted ? "🔇" : "🔊";
+  btnToggleBgm.classList.toggle("active", !bgmMuted);
+  btnToggleBgm.title = bgmMuted ? "Unmute Background Music" : "Mute Background Music";
+}
+
+function startBackgroundMusic() {
+  if (!bgmAudio) return;
+  bgmAudio.volume = 0.36;
+  bgmAudio.loop = true;
+  if (bgmMuted) {
+    bgmAudio.pause();
+    return;
+  }
+  bgmAudio.play().catch(() => {
+    // Autoplay blocked until next user gesture
+  });
+}
+
+if (btnToggleBgm) {
+  syncBgmUi();
+  btnToggleBgm.addEventListener("click", () => {
+    bgmMuted = !bgmMuted;
+    try {
+      localStorage.setItem(BGM_STORAGE_KEY, bgmMuted ? "1" : "0");
+    } catch {}
+    if (bgmMuted) {
+      bgmAudio?.pause();
+    } else {
+      startBackgroundMusic();
+    }
+    syncBgmUi();
+  });
+}
 
 playerBadgeBtn.addEventListener("click", () => {
   playerNameInput.value = state.localPlayer.name;
