@@ -1941,6 +1941,7 @@ const hudPlayerName = document.getElementById("hud-player-name");
 const playerBadgeBtn = document.getElementById("player-badge-btn");
 const btnToggleBgm = document.getElementById("btn-toggle-bgm");
 const bgmAudio = document.getElementById("bgm-audio");
+const discoAudio = document.getElementById("disco-audio");
 const btnToggleMinimap = document.getElementById("btn-toggle-minimap");
 
 const interactWrap = document.getElementById("interact-prompt-wrap");
@@ -2751,7 +2752,10 @@ export function updatePlayer(dt, now) {
     const onIce = curTile === T_ICE;
     const onDisco = curTile === T_DISCO;
     p.onIce = onIce;
-    p.onDisco = onDisco;
+    if (onDisco !== p.onDisco) {
+      p.onDisco = onDisco;
+      syncZoneAudio();
+    }
 
     // Auto-dance musical notes when standing on DJ Penguin's Disco Floor!
     if (onDisco && Math.random() < dt * 3.8) {
@@ -4094,7 +4098,7 @@ entryForm.addEventListener("submit", (e) => {
 });
 
 // ============================================================================
-// 14. LOOPING BACKGROUND MUSIC CONTROLLER
+// 14. LOOPING BACKGROUND MUSIC + LOCAL DANCE FLOOR MUSIC CONTROLLER
 // ============================================================================
 const BGM_STORAGE_KEY = "xmas_village_bgm_muted_v1";
 let bgmMuted = false;
@@ -4106,20 +4110,58 @@ function syncBgmUi() {
   if (!btnToggleBgm) return;
   btnToggleBgm.textContent = bgmMuted ? "🔇" : "🔊";
   btnToggleBgm.classList.toggle("active", !bgmMuted);
-  btnToggleBgm.title = bgmMuted ? "Unmute Background Music" : "Mute Background Music";
+  btnToggleBgm.title = bgmMuted ? "Unmute Music" : "Mute Music";
 }
 
-function startBackgroundMusic() {
-  if (!bgmAudio) return;
-  bgmAudio.volume = 0.36;
-  bgmAudio.loop = true;
-  if (bgmMuted) {
-    bgmAudio.pause();
+function syncZoneAudio() {
+  if (!state.entered || bgmMuted) {
+    bgmAudio?.pause();
+    discoAudio?.pause();
     return;
   }
-  bgmAudio.play().catch(() => {
-    // Autoplay blocked until next user gesture
-  });
+
+  // Only plays the dance-floor track on THIS player's device when standing on the Disco floor
+  if (state.localPlayer.onDisco && discoAudio) {
+    bgmAudio?.pause();
+    discoAudio.volume = 0.48;
+    discoAudio.loop = true;
+    if (discoAudio.paused) {
+      discoAudio.play().catch(() => {});
+    }
+  } else if (bgmAudio) {
+    discoAudio?.pause();
+    bgmAudio.volume = 0.36;
+    bgmAudio.loop = true;
+    if (bgmAudio.paused) {
+      bgmAudio.play().catch(() => {});
+    }
+  }
+}
+
+let discoAudioUnlocked = false;
+function startBackgroundMusic() {
+  if (discoAudio && !discoAudioUnlocked && !bgmMuted && !state.localPlayer.onDisco) {
+    discoAudioUnlocked = true;
+    // Prime discoAudio on user gesture so mobile browsers allow playback when stepping onto the dance floor
+    discoAudio.volume = 0;
+    discoAudio.play().then(() => {
+      if (!state.localPlayer.onDisco) {
+        discoAudio.pause();
+        discoAudio.currentTime = 0;
+      }
+      discoAudio.volume = 0.48;
+    }).catch(() => {
+      discoAudioUnlocked = false;
+    });
+
+    if (bgmAudio && bgmAudio.paused) {
+      bgmAudio.volume = 0.36;
+      bgmAudio.loop = true;
+      bgmAudio.play().catch(() => {});
+    }
+    return;
+  }
+  syncZoneAudio();
 }
 
 if (btnToggleBgm) {
@@ -4129,11 +4171,7 @@ if (btnToggleBgm) {
     try {
       localStorage.setItem(BGM_STORAGE_KEY, bgmMuted ? "1" : "0");
     } catch {}
-    if (bgmMuted) {
-      bgmAudio?.pause();
-    } else {
-      startBackgroundMusic();
-    }
+    syncZoneAudio();
     syncBgmUi();
   });
 }
