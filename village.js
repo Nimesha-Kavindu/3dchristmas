@@ -2025,6 +2025,7 @@ function spawnPixelBurst(wx, wy, colors = ["#ffffff", "#bae6fd", "#e0f2fe"], cou
 }
 
 function bumpStatsPill() {
+  if (!statsPill) return;
   statsPill.classList.remove("bump");
   void statsPill.offsetWidth;
   statsPill.classList.add("bump");
@@ -2033,7 +2034,7 @@ function bumpStatsPill() {
 
 function bumpSnowballScore() {
   state.snowballHits++;
-  hitsCountEl.textContent = String(state.snowballHits);
+  if (hitsCountEl) hitsCountEl.textContent = String(state.snowballHits);
   bumpStatsPill();
 }
 
@@ -2216,8 +2217,8 @@ function catchRunawayCookie(now, viaSnowball = false) {
 
   state.hasCrown = true;
   state.cookiesCaught++;
-  crownScoreWrap.classList.remove("hidden");
-  crownCountEl.textContent = String(state.cookiesCaught);
+  crownScoreWrap?.classList.remove("hidden");
+  if (crownCountEl) crownCountEl.textContent = String(state.cookiesCaught);
   bumpStatsPill();
 
   spawnPixelBurst(cookieState.x, cookieState.y - 12, ["#fbbf24", "#ef4444", "#4ade80", "#38bdf8", "#f472b6"], 28);
@@ -2497,6 +2498,7 @@ function triggerIceDizzySpin(p, now, bounceVx, bounceVy) {
 }
 
 function updateDistrictSubtitle(p) {
+  if (!onlineStatusEl) return;
   if (state.ridingTrain) {
     onlineStatusEl.textContent = "🚂 Village Toy Train • Scenic Loop";
     return;
@@ -4009,9 +4011,9 @@ btnCloseChat.addEventListener("click", () => {
   chatDrawer.classList.add("hidden");
 });
 
-btnToggleMinimap.addEventListener("click", () => {
+btnToggleMinimap?.addEventListener("click", () => {
   state.minimapVisible = !state.minimapVisible;
-  minimapPanel.classList.toggle("hidden", !state.minimapVisible);
+  minimapPanel?.classList.toggle("hidden", !state.minimapVisible);
   btnToggleMinimap.classList.toggle("active", state.minimapVisible);
 });
 
@@ -4078,7 +4080,7 @@ entryForm.addEventListener("submit", (e) => {
   state.localPlayer.avatar = state.selectedAvatar;
 
   updateHudBadgeAvatar(state.selectedAvatar);
-  hudPlayerName.textContent = cleanName;
+  if (hudPlayerName) hudPlayerName.textContent = cleanName;
 
   try {
     localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify({ name: cleanName, avatar: state.selectedAvatar }));
@@ -4176,7 +4178,7 @@ if (btnToggleBgm) {
   });
 }
 
-playerBadgeBtn.addEventListener("click", () => {
+playerBadgeBtn?.addEventListener("click", () => {
   playerNameInput.value = state.localPlayer.name;
   state.selectedAvatar = state.localPlayer.avatar;
   buildAvatarPicker();
