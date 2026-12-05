@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Christmas Village — Interactive 2D Winter Square</title>
+  <link rel="stylesheet" href="./village.css" />
+</head>
+<body>
+  <!-- Full-Viewport 2D Snowy Village Canvas -->
+  <canvas id="village-canvas" aria-label="2D Christmas Village Map"></canvas>
+
+  <!-- ====================================================================
+       HUD OVERLAY (Top Bar, Mini-Map, Proximity Prompt, Joystick, Chat)
+       ==================================================================== -->
+  <div id="hud-overlay">
+    <!-- Top Navigation Bar -->
+    <header class="top-bar">
+      <div class="brand-group glass">
+        <span class="brand-logo" aria-hidden="true">🎄</span>
+        <div class="brand-titles">
+          <h1>Christmas Village</h1>
+          <p id="online-status">Snowy Square • Local Mode</p>
+        </div>
+      </div>
+
+      <div class="top-right-controls">
+        <button id="player-badge-btn" class="player-badge glass" type="button" title="Change Avatar or Name">
+          <span id="hud-avatar-icon" class="badge-avatar">🎅</span>
+          <span id="hud-player-name">Traveler</span>
+        </button>
+
+        <button id="btn-toggle-minimap" class="nav-pill glass active" type="button" title="Toggle Mini-Map">
+          🗺️ <span class="hide-sm">Map</span>
+        </button>
+
+        <a href="./index.html" class="nav-pill glass accent-gold" title="Open 3D WebAR Experience">
+          ✨ <span class="hide-sm">AR Magic</span>
+        </a>
+
+        <a href="./card.html" class="nav-pill glass accent-red" title="Open Christmas Card Maker">
+          💌 <span class="hide-sm">Send Card</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Toggleable Live Mini-Map -->
+    <aside id="minimap-panel" class="minimap-panel glass" aria-label="Village Mini-Map">
+      <div class="minimap-header">
+        <span>Village Map</span>
+        <span id="player-coords">1000, 740</span>
+      </div>
+      <canvas id="minimap-canvas" width="200" height="140"></canvas>
+    </aside>
+
+    <!-- Proximity-Based Landmark Interaction Prompt -->
+    <div id="interact-prompt-wrap" class="interact-prompt-wrap hidden">
+      <button id="btn-interact" class="interact-btn glass" type="button">
+        <span id="interact-icon" class="interact-icon">🎄</span>
+        <span id="interact-label">Interact</span>
+        <kbd class="key-hint">E</kbd>
+      </button>
+    </div>
+
+    <!-- Collapsible Chat History Drawer -->
+    <section id="chat-drawer" class="chat-drawer glass hidden" aria-label="Village Chat Log">
+      <div class="drawer-header">
+        <h3>💬 Village Chat</h3>
+        <button id="btn-close-chat" class="icon-close" type="button" aria-label="Close chat log">✕</button>
+      </div>
+      <div id="chat-messages" class="chat-messages"></div>
+    </section>
+
+    <!-- On-Screen Touch Virtual Joystick (Mobile / Touch Devices) -->
+    <div id="joystick-zone" class="joystick-zone" aria-hidden="true">
+      <div id="joystick-base" class="joystick-base">
+        <div id="joystick-stick" class="joystick-stick"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Bar: Quick Emotes / Wishes + Chat Input -->
+    <footer class="bottom-bar">
+      <div class="quick-emotes glass" role="toolbar" aria-label="Quick Wishes and Emotes">
+        <button class="emote-btn" type="button" data-emote="🎄" title="Christmas Tree">🎄</button>
+        <button class="emote-btn" type="button" data-emote="❄️" title="Snowflake">❄️</button>
+        <button class="emote-btn" type="button" data-emote="🎁" title="Gift">🎁</button>
+        <button class="emote-btn" type="button" data-emote="🎅" title="Santa">🎅</button>
+        <button class="emote-btn wish-pill" type="button" data-emote="Merry Christmas! ✨">Merry Christmas!</button>
+      </div>
+
+      <form id="chat-form" class="chat-bar glass" autocomplete="off">
+        <button id="btn-toggle-drawer" class="chat-log-btn" type="button" title="Toggle Chat History" aria-label="Toggle chat history">
+          💬 <span id="chat-unread-dot" class="unread-dot hidden"></span>
+        </button>
+        <input
+          id="chat-input"
+          type="text"
+          maxlength="90"
+          placeholder="Say something or share good cheer..."
+          aria-label="Chat message"
+        />
+        <button class="chat-send-btn" type="submit">Send</button>
+      </form>
+    </footer>
+  </div>
+
+  <!-- ====================================================================
+       1. ENTRY MODAL: CHARACTER & DISPLAY NAME SETUP
+       ==================================================================== -->
+  <div id="entry-modal" class="modal-backdrop">
+    <div class="modal-card entry-card glass-strong" role="dialog" aria-modal="true" aria-labelledby="entry-title">
+      <div class="modal-badge">❄️ Winter Wonderland Square</div>
+      <h2 id="entry-title">Welcome to Christmas Village</h2>
+      <p class="modal-sub">
+        Pick a character and stroll through the snowy square—pin wishes on the Giant Tree,
+        warm up by the bonfire, and visit Santa's Cabin!
+      </p>
+
+      <form id="entry-form" autocomplete="off">
+        <label class="field-label" for="player-name-input">Your Display Name</label>
+        <input
+          id="player-name-input"
+          class="text-input"
+          type="text"
+          maxlength="18"
+          placeholder="e.g. Noel, Holly, Nick..."
+          required
+        />
+
+        <div class="field-label">Choose Your Character</div>
+        <div id="avatar-grid" class="avatar-grid" role="radiogroup" aria-label="Select Character Avatar"></div>
+
+        <button class="primary-cta" type="submit">✨ Enter Village</button>
+      </form>
+
+      <p class="controls-footnote">Move with <kbd>WASD</kbd> / <kbd>Arrows</kbd> or Touch Joystick • Press <kbd>E</kbd> near landmarks</p>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       2. WISHING WALL MODAL (GIANT WISHING TREE)
+       ==================================================================== -->
+  <div id="wishing-modal" class="modal-backdrop hidden">
+    <div class="modal-card wishing-card glass-strong" role="dialog" aria-modal="true" aria-labelledby="wish-title">
+      <div class="modal-header-row">
+        <div>
+          <div class="modal-badge">🌟 Center Square</div>
+          <h2 id="wish-title">🎄 The Giant Wishing Tree</h2>
+        </div>
+        <button class="icon-close modal-close-btn" data-close="wishing-modal" type="button" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-sub">Write a warm holiday wish and pin it to the branches for fellow villagers to read.</p>
+
+      <form id="wish-form" class="wish-form" autocomplete="off">
+        <textarea
+          id="wish-input"
+          class="wish-textarea"
+          rows="2"
+          maxlength="160"
+          placeholder="Write your Christmas wish here..."
+          required
+        ></textarea>
+        <button class="primary-cta compact" type="submit">📌 Pin Wish to Tree</button>
+      </form>
+
+      <div id="wishes-list" class="wishes-list" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       3. SANTA'S CABIN MODAL
+       ==================================================================== -->
+  <div id="santa-modal" class="modal-backdrop hidden">
+    <div class="modal-card landmark-card glass-strong" role="dialog" aria-modal="true" aria-labelledby="santa-title">
+      <div class="modal-header-row">
+        <div>
+          <div class="modal-badge">🎅 North-West Workshop</div>
+          <h2 id="santa-title">Santa's Cozy Cabin</h2>
+        </div>
+        <button class="icon-close modal-close-btn" data-close="santa-modal" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="santa-quote">
+        "Ho ho ho! Come in from the snow, friend! The reindeer are harnessed and our 3D Augmented Reality magic is ready—bring Christmas right into your room!"
+      </div>
+
+      <div class="modal-actions-row">
+        <a href="./index.html" class="primary-cta link-cta">✨ Launch AR Experience</a>
+        <button class="secondary-btn modal-close-btn" data-close="santa-modal" type="button">Back to Village</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       4. CHRISTMAS POST OFFICE MODAL
+       ==================================================================== -->
+  <div id="post-modal" class="modal-backdrop hidden">
+    <div class="modal-card landmark-card glass-strong" role="dialog" aria-modal="true" aria-labelledby="post-title">
+      <div class="modal-header-row">
+        <div>
+          <div class="modal-badge">📮 North Pole Express</div>
+          <h2 id="post-title">Christmas Post Office</h2>
+        </div>
+        <button class="icon-close modal-close-btn" data-close="post-modal" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="santa-quote">
+        "Stamped with North Pole wax and ready to fly! Craft a personalized Christmas greeting card to share holiday warmth with friends and family."
+      </div>
+
+      <div class="modal-actions-row">
+        <a href="./card.html" class="primary-cta link-cta crimson">💌 Open Christmas Card Maker</a>
+        <button class="secondary-btn modal-close-btn" data-close="post-modal" type="button">Back to Village</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./village.js"></script>
+</body>
+</html>
