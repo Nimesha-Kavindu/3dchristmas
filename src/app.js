@@ -22,6 +22,7 @@ const joinModal = document.getElementById("join-modal");
 const joinForm = document.getElementById("join-form");
 const playerNameInput = document.getElementById("player-name-input");
 const btnJoinArena = document.getElementById("btn-join-arena");
+const btnPlaySolo = document.getElementById("btn-play-solo");
 const joinStatusEl = document.getElementById("join-status");
 const playersOnlinePill = document.getElementById("players-online-pill");
 
@@ -631,18 +632,37 @@ function handlePlayersSnapshot(playersMap, localUid) {
   }
 }
 
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(`${label} timed out (${ms / 1000}s)`)), ms)
+    ),
+  ]);
+}
+
+btnPlaySolo.addEventListener("click", () => {
+  joinModal.classList.add("hidden");
+  playersOnlinePill.textContent = "👤 Solo Mode";
+  showToast("Playing in Solo 3D/AR mode (WASD / arrows to move).", 3500);
+});
+
 joinForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   btnJoinArena.disabled = true;
   joinStatusEl.textContent = "Signing in to Firebase...";
 
   try {
-    const localState = await multiplayer.join({
-      playerName: playerNameInput.value,
-      modelId: activeModelId,
-      onPlayersChange: handlePlayersSnapshot,
-      onError: (err) => showToast(`Realtime DB error: ${err.message}`, 6000),
-    });
+    const localState = await withTimeout(
+      multiplayer.join({
+        playerName: playerNameInput.value,
+        modelId: activeModelId,
+        onPlayersChange: handlePlayersSnapshot,
+        onError: (err) => showToast(`Realtime DB error: ${err.message}`, 6000),
+      }),
+      8000,
+      "Firebase connection"
+    );
 
     localPlayerPosGroup.position.set(localState.x, 0, localState.z);
     if (localNameSprite) {
@@ -655,7 +675,7 @@ joinForm.addEventListener("submit", async (e) => {
     showToast(`Joined as ${localState.name}! Use WASD / arrows to move.`, 4000);
   } catch (err) {
     console.error("Join failed:", err);
-    joinStatusEl.textContent = `Could not join: ${err.message}`;
+    joinStatusEl.textContent = `Could not join: ${err.message}. Check Firebase Auth/RTDB or Play Solo.`;
     btnJoinArena.disabled = false;
   }
 });
